@@ -424,12 +424,14 @@ function renderTrace() {
   for (const r of shown) {
     if (prev !== null && r.run_id !== prev) x += GAP;
     prev = r.run_id;
-    const h = Math.max(4, (base - top) * (HEIGHT[r.decision] || 0.5));
-    const cls = ["t", "bg-" + r.decision];
+    // Log content is untrusted (a forged record can carry markup): only known decisions reach the markup.
+    const dec = D.includes(r.decision) ? r.decision : "UNKNOWN";
+    const h = Math.max(4, (base - top) * (HEIGHT[dec] || 0.5));
+    const cls = ["t", "bg-" + dec];
     if (filtering && !matches(r)) cls.push("dim");
     if (r.seq === selected) cls.push("sel");
-    out.push(`<rect class="${cls.join(" ")}" data-seq="${r.seq}" x="${(x + (unit - w) / 2).toFixed(1)}" y="${(base - h).toFixed(1)}"
-      width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="var(--${{ ALLOW: "allow", MONITOR: "monitor", STEP_UP: "step", BLOCK: "block" }[r.decision] || "ink-3"})"/>`);
+    out.push(`<rect class="${cls.join(" ")}" data-seq="${Number(r.seq)}" x="${(x + (unit - w) / 2).toFixed(1)}" y="${(base - h).toFixed(1)}"
+      width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="var(--${{ ALLOW: "allow", MONITOR: "monitor", STEP_UP: "step", BLOCK: "block" }[dec] || "ink-3"})"/>`);
     x += unit;
   }
   if (!calls.length) out.push(`<text class="runlab" x="0" y="${base - 8}">Waiting for the first tool call.</text>`);
