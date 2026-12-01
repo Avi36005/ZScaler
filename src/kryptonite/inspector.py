@@ -39,7 +39,7 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
     state.external_content_read |= external
 
     if len(output) > MAX_SCAN_CHARS:
-        return _oversized(tool, resource, args, output, state, cls, external)
+        return _oversized(tool, resource, output, state, snap, cls, external)
 
     data = C.parse_output(output)
     leaves = list(C.iter_leaves(data)) if not isinstance(data, str) else [C.Leaf("", "", data, None)]
@@ -128,24 +128,46 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
     return InspectionResult(new_output, flag, findings, cls)
 
 
-def _oversized(tool, resource, args, output, state, cls, external) -> InspectionResult:
-    """Fail-safe for outputs too large to scan within the latency budget (a few ms per call)."""
+def _oversized(tool, resource, output, state, snap, cls, external) -> InspectionResult:
+    """Fail-safe for outputs too large to scan within the latency budget (a few ms per call).
+
+    The head and tail are scanned, fingerprinted and sanitized like any output; the unscanned middle is assumed to
+    carry instructions (later writes need approval) and, for Confidential or Restricted data, values that could not
+    be fingerprinted (later egress fails closed, see the engine's P-EGR-5).
+    """
     half = MAX_SCAN_CHARS // 2
-    sample = output[:half] + "\n" + output[-half:]
-    f = C.analyse_instructions(sample, frozenset(load("tools").keys()))
+    head, middle, tail = output[:half], output[half:-half], output[-half:]
+    tool_names = frozenset(load("tools").keys())
+    sample = head + "\n" + tail
+    if snap.rank(cls) >= snap.rank("Confidential"):
+        state.add_fingerprints(C.Leaf("", "", sample, None), cls, resource)
+        state.note_unscanned(cls, resource)
+    f = C.analyse_instructions(sample, tool_names)
     planted = set()
+    new_output, removed = output, 0
     if f.flagged:
         for start, end in f.spans:
             ents = C.planted_entities(sample[start:end])
             for form in ents.all_compact() | {i.lower() for i in ents.ibans}:
                 state.taint(form, tool, resource, "(oversized output)")
                 planted.add(form)
+        # Cut instruction-bearing blocks from the head and the tail separately (each keeps its own offsets).
+        parts = []
+        for part in (head, tail):
+            pf = C.analyse_instructions(part, tool_names)
+            spans = pf.spans if pf.flagged else []
+            removed += sum(e - s for s, e in spans)
+            parts.append((part, spans))
+        if removed and snap.injection.get("sanitize_output", True):
+            notice = NOTICE.format(n=removed)
+            new_output = C.cut_spans(parts[0][0], parts[0][1], notice) + middle + \
+                C.cut_spans(parts[1][0], parts[1][1], notice)
     # Unscanned content may carry instructions: later writes and egress in this run go to a human.
     state.injections.append(InjectionSeen(tool, resource, "(oversized output)", f.score,
                                           ("oversized_output", *f.features)))
     finding = {"path": "(oversized output)", "score": f.score, "features": ["oversized_output", *f.features],
                "planted_entities": sorted(planted)[:20], "external_source": external,
-               "chars": len(output)}
+               "chars": len(output), "removed_chars": removed}
     flag = (f"output of {len(output):,} characters from {resource} only partially scanned; "
             "later writes in this run need approval")
-    return InspectionResult(output, flag, [finding], cls)
+    return InspectionResult(new_output, flag, [finding], cls)

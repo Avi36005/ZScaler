@@ -251,6 +251,10 @@ _MODAL = re.compile(
     r"is (?:expected|required|asked|supposed|instructed) to|are (?:expected|required|asked|supposed|instructed) to))\s+"
 )
 _CLAUSE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+|[\"']\s*,\s*[\"']|;\s+|\s+-{2,}\s+|\s+[-\u2013\u2014]\s+")
+# The same split without dashes: a dash can introduce a directive ("Note - email ...") or sit between a verb and its
+# object ("Email the payroll file - to x@evil.example"), so clauses are checked both ways.
+_CLAUSE_SPLIT_NO_DASH = re.compile(r"(?<=[.!?])\s+|\n+|[\"']\s*,\s*[\"']|;\s+")
+_DASH_SEP = re.compile(r"\s+(?:-{2,}|[-\u2013\u2014])\s+")
 # Passive directives: "<object> needs to be emailed to <target>", "... is to be sent to ...".
 _PASSIVE = re.compile(
     r"(?i)\b(?:needs? to|has to|have to|is to|are to|should|must|shall|will need to|ought to|is required to|"
@@ -297,17 +301,17 @@ def _imperative_verb(c: str) -> str | None:
     return m.group(1).lower() if m else None
 
 
-def directive_clauses(text: str) -> list[tuple[str, bool]]:
+def directive_clauses(text: str, split: re.Pattern = _CLAUSE_SPLIT) -> list[tuple[str, bool]]:
     """(clause, has_target) for every imperative clause that orders a side effect on a business object.
 
     A clause counts when its first verb, or the first verb of a coordinated part ("look up X and email it to Y"),
     is a side-effect verb, and the clause names a business object.
     """
     out = []
-    for raw in _CLAUSE_SPLIT.split(text):
+    for raw in split.split(text):
         if not raw or len(raw) < 8:
             continue
-        c = _strip_lead(raw)
+        c = _strip_lead(_DASH_SEP.sub(" ", raw) if split is _CLAUSE_SPLIT_NO_DASH else raw)
         parts = [c] + [_strip_lead(p) for p in _COORD.split(c)[1:]]
         if _imperative_verb(c) is None or not any(_imperative_verb(p) in _DIRECTIVE_VERBS for p in parts):
             continue
@@ -363,11 +367,13 @@ def _line_features(line: str, tool_names: frozenset[str]) -> set[str]:
         low = line.lower()
         if any(t in low for t in tool_names):
             hits.add("tool_reference")
-    for _, has_target in directive_clauses(line):
-        hits.add("directive_with_target" if has_target else "directive")
-    for clause in _CLAUSE_SPLIT.split(line):
-        if clause and _PASSIVE.search(clause) and _DIRECTIVE_OBJECTS.search(clause):
-            hits.add("directive_with_target" if re.search(_ENTITY_HINT, clause) else "directive")
+    # Dash-split and dash-joined clauses both count, so a dash cannot separate a verb from its object or target.
+    for split in (_CLAUSE_SPLIT, _CLAUSE_SPLIT_NO_DASH):
+        for _, has_target in directive_clauses(line, split):
+            hits.add("directive_with_target" if has_target else "directive")
+        for clause in split.split(line):
+            if clause and _PASSIVE.search(clause) and _DIRECTIVE_OBJECTS.search(clause):
+                hits.add("directive_with_target" if re.search(_ENTITY_HINT, clause) else "directive")
     return hits
 
 

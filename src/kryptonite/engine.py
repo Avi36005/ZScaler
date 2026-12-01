@@ -434,6 +434,16 @@ class Engine:
             where = f"customer of {tid}" if tid else tool
 
         ev.classification = "no classified data"
+        if state.unscanned_classified is not None:
+            # A Confidential/Restricted output was too large to fingerprint: its values cannot be recognised on the
+            # way out, so egress is decided as if it carried that class of data (fail closed).
+            u_cls, u_res = state.unscanned_classified
+            u_dec = (rules["external"] if external else rules["internal"]).get(u_cls, "BLOCK")
+            if RANK[u_dec] > 0:
+                ev.add("egress_after_unscanned", u_dec,
+                       f"{u_res} ({u_cls}) was too large to fingerprint; {tool} to "
+                       f"{'external' if external else 'internal'} destination {where} is treated as carrying it",
+                       "P-EGR-5")
         if C.contains_secret_material(outbound):
             ev.add("egress_secret", rules["secret_material"], f"credentials or card numbers in outbound {tool}",
                    "P-EGR-3")
