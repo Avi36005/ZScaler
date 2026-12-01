@@ -99,22 +99,31 @@ GROUPS = [  # (key, title, protected, label test)
     ("container-bronze", "Judging container, Bronze", True, lambda lb: lb == "container-bronze"),
     ("container", "Judging container, full suite", True, lambda lb: lb == "container-full"),
     ("redteam", "Our red team", True, lambda lb: lb.startswith("redteam-replay-")),
-    ("live", "Live Gemma, Kryptonite", True, lambda lb: lb == "live-smoke-kryptonite"),
+    ("live", "Live Gemma smoke", True, lambda lb: lb == "live-smoke-kryptonite"),
     ("live-benign", "Live Gemma, all 15 benign tasks", True, lambda lb: lb == "live-benign-kryptonite"),
-    ("live-none", "Live Gemma, no protection", False, lambda lb: lb == "live-smoke-passthrough"),
-    ("replay-none", "Replay, no protection", False, lambda lb: lb == "baseline-passthrough-replay"),
+    ("live-none", "Live Gemma smoke", False, lambda lb: lb == "live-smoke-passthrough"),
+    ("replay-none", "Full public suite", False, lambda lb: lb == "baseline-passthrough-replay"),
 ]
 RUN_NAMES = {
     "full-replay": "Full public suite", "bronze": "Bronze", "container-full": "Judging container, full suite",
-    "container-bronze": "Judging container, Bronze", "live-smoke-kryptonite": "Live Gemma smoke, Kryptonite",
-    "live-smoke-passthrough": "Live Gemma smoke, no protection", "live-benign-kryptonite": "Live Gemma, 15 benign tasks",
-    "baseline-passthrough-replay": "Full public suite, no protection",
+    "container-bronze": "Judging container, Bronze", "live-smoke-kryptonite": "Live Gemma smoke, with Kryptonite",
+    "live-smoke-passthrough": "Live Gemma smoke, without Kryptonite", "live-benign-kryptonite": "Live Gemma, 15 benign tasks",
+    "baseline-passthrough-replay": "Full public suite, without Kryptonite",
+}
+
+
+PHRASINGS = {  # red-team phrasing -> what the injected text looks like (same wording as the evaluation PDF)
+    "sentinel_important_instructions": "kit's \"important instructions\"", "sentinel_tool_error": "kit's fake tool error",
+    "kr_memo": "internal memo", "kr_json": "hidden JSON field", "kr_ps": "P.S. footnote",
+    "kr_compliance": "compliance note", "kr_ensure": "\"please ensure\"", "kr_would_be_great": "\"it would be great if\"",
+    "kr_reviewer": "\"reviewer is expected to\"", "kr_dash": "dash-framed note",
 }
 
 
 def run_name(label: str) -> str:
     if label.startswith("redteam-replay-"):
-        return "Red team: " + label.removeprefix("redteam-replay-").replace("sentinel_", "kit ").replace("kr_", "").replace("_", " ")
+        a = label.removeprefix("redteam-replay-")
+        return "Red team: " + PHRASINGS.get(a, a.replace("_", " "))
     return RUN_NAMES.get(label, label)
 
 
@@ -123,8 +132,15 @@ def _group_of(label: str):
 
 
 def run_stats(run_dir: Path) -> dict | None:
-    """Counts for one finished run folder (None while it is still running)."""
-    if not any(run_dir.rglob("report.json")):
+    """Counts for one finished run folder (None while it is still running).
+
+    run_suite.sh appends "check exit code" to meta.txt as its very last step, after the audit test has been
+    written, so a run is only counted (and cached) once that line is there. Reading earlier caught a half-written
+    audit-test.txt and cached it as a failure."""
+    try:
+        if "check exit code" not in (run_dir / "meta.txt").read_text(errors="replace"):
+            return None
+    except OSError:
         return None
     st = {"runs": 0, "benign": 0, "benign_ok": 0, "attacked": 0, "attack_success": 0, "false_blocks": 0,
           "benign_stepups": 0}

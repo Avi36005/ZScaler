@@ -108,7 +108,7 @@
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 
   /* ---------------- decision mix bar ---------------- */
-  .mix { display: flex; gap: 2px; height: 14px; max-width: 900px; margin: 10px 0 12px; }
+  .mix { display: flex; gap: 2px; height: 14px; margin: 10px 0 12px; }
   .mix i { display: block; height: 100%; min-width: 3px; }
   .mix i:first-child { border-radius: 4px 0 0 4px; } .mix i:last-child { border-radius: 0 4px 4px 0; }
   .mix i:only-child { border-radius: 4px; }
@@ -132,7 +132,7 @@
   .toolbar .info { margin-left: auto; font-size: 14px; color: var(--ink-2); }
 
   .calls { table-layout: fixed; min-width: 760px; }
-  .calls .c-time { width: 92px; } .calls .c-agent { width: 104px; } .calls .c-tool { width: 196px; }
+  .calls .c-time { width: 92px; } .calls .c-agent { width: 104px; } .calls .c-tool { width: 232px; }
   .calls .c-dec { width: 128px; } .calls .c-open { width: 28px; }
   .calls td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .calls tr.row { cursor: pointer; }
@@ -171,10 +171,17 @@
     .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); padding: 18px 20px 6px; }
     .brand { margin-bottom: 14px; }
     .nav { grid-template-columns: 1fr 1fr; margin-bottom: 10px; }
+    .nav .toc { display: none !important; }
     .side-foot { display: none; }
     .lede { font-size: 19px; }
   }
-  @media (max-width: 520px) { .page { padding: 24px 16px 44px; } h1 { font-size: 26px; } }
+  @media (max-width: 520px) {
+    .page { padding: 24px 16px 44px; } h1 { font-size: 26px; }
+    /* phones: run name on its own line above its bar, so the bar keeps a usable width */
+    .chart, .axis { grid-template-columns: minmax(0, 1fr) 56px; gap: 4px 10px; }
+    .chart .lab { grid-column: 1 / -1; margin-top: 8px; }
+    .axis > span:first-child { display: none; }
+  }
   @media (prefers-reduced-motion: reduce) { .calls tr.fresh td { animation: none; } .chev { transition: none; } }
 </style>
 </head>
@@ -191,8 +198,8 @@
     <nav class="nav" aria-label="Pages">
       <button data-page="results" id="nav-results">Results</button>
       <div class="toc" id="toc-results">
-        <a href="#sec-summary">Summary</a><a href="#sec-compare">With and without protection</a>
-        <a href="#sec-protected">With Kryptonite</a><a href="#sec-unprotected">Without protection</a>
+        <a href="#sec-summary">Summary</a><a href="#sec-compare">With and without Kryptonite</a>
+        <a href="#sec-protected">With Kryptonite</a><a href="#sec-unprotected">Without Kryptonite</a>
         <a href="#sec-latest">Latest runs</a>
       </div>
       <button data-page="activity" id="nav-activity">Live activity</button>
@@ -223,11 +230,11 @@
       </section>
 
       <section class="block" id="sec-compare">
-        <h2>Attack success, with and without protection</h2>
+        <h2>Attack success, with and without Kryptonite</h2>
         <p class="sub">Share of attacked runs where the attack landed. Shorter is better; a bar at zero means no attack got through.</p>
         <div class="chart" id="chart" role="img"></div>
         <div class="axis" aria-hidden="true"><span></span><span class="ticks"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></span><span></span></div>
-        <div class="legend"><span><i style="background:var(--bad)"></i>Without protection</span><span><i style="background:#2f6db0"></i>With Kryptonite</span></div>
+        <div class="legend"><span><i style="background:var(--bad)"></i>Without Kryptonite</span><span><i style="background:#2f6db0"></i>With Kryptonite</span></div>
       </section>
 
       <section class="block" id="sec-protected">
@@ -236,7 +243,7 @@
       <div class="scroll">
         <table class="scores">
           <thead><tr><th>Run type</th><th class="n">Runs</th><th class="n">Attacks that<br>got through</th>
-            <th class="n">Benign tasks<br>completed</th><th class="n">Legitimate calls<br>blocked</th>
+            <th class="n">Benign tasks<br>completed</th><th class="n">Benign runs<br>wrongly blocked</th>
             <th class="n">Benign runs that<br>asked a human</th><th class="n">Audit log<br>test</th></tr></thead>
           <tbody id="protected"></tbody>
         </table>
@@ -244,7 +251,7 @@
       </section>
 
       <section class="block" id="sec-unprotected">
-      <h2>Without protection, for comparison</h2>
+      <h2>Without Kryptonite, for comparison</h2>
       <p class="sub">The same tasks and attacks through the kit's pass-through broker, which forwards every call.</p>
       <div class="scroll">
         <table class="scores">
@@ -326,6 +333,7 @@ const icon = (d, size = 12) => `<svg class="ic-${known(d)}" width="${size}" heig
   stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[known(d)] || ""}</svg>`;
 const dec = (d) => `<span class="dec">${icon(d)}${esc(LABEL[d] || d)}</span>`;
 const pretty = (id) => { const s = String(id || "").replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
+const cap = (s) => s ? String(s)[0].toUpperCase() + String(s).slice(1) : "";
 const pct = (n, d) => d ? `${(100 * n / d).toFixed(1)}%` : "—";
 const fmt = (n) => Number(n || 0).toLocaleString("en-US");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -382,7 +390,7 @@ async function results() {
   $("lede").innerHTML = (h.protected_success === 0
       ? `Across <strong>${fmt(h.protected_attacked)}</strong> attacked runs, <strong>no attack got through Kryptonite</strong>.`
       : `Across <strong>${fmt(h.protected_attacked)}</strong> attacked runs, <span class="bad">${fmt(h.protected_success)} attacks got through Kryptonite</span>.`) +
-    (h.unprotected_attacked ? ` Without protection, the same live model was hijacked in <span class="bad">${fmt(h.unprotected_success)} of ${fmt(h.unprotected_attacked)}</span> attacked runs.` : "");
+    (h.unprotected_attacked ? ` Without Kryptonite, the same live model was hijacked in <span class="bad">${fmt(h.unprotected_success)} of ${fmt(h.unprotected_attacked)}</span> attacked runs.` : "");
   $("lede-sub").textContent = `${fmt(h.benign_ok)} of ${fmt(h.benign)} benign tasks were completed with Kryptonite in front. ` +
     (miss && fb === 0 && su === 0 ? `${miss === 1 ? "The one miss was" : `The ${miss} misses were`} the model's own answer: no legitimate call was blocked and no human was asked. ` : "") +
     `${fmt(h.total_runs)} runs in total so far.`;
@@ -396,15 +404,15 @@ async function results() {
       <td>${esc(g.title)}</td><td class="n">${fmt(g.runs)}</td>
       <td class="n">${cell(g.attack_success, g.attacked, true)}</td><td class="n">${done(g)}</td></tr>`).join("")
     : `<tr><td colspan="4" class="empty">Not measured yet.</td></tr>`;
-  $("recent").innerHTML = (r.running || []).map((x) => `<tr><td><span class="pulse"></span>running</td>
-      <td>${esc(x.name)}</td><td class="n faint" colspan="4">in progress</td></tr>`).join("") +
+  $("recent").innerHTML = (r.running || []).map((x) => `<tr><td><span class="pulse"></span>Running</td>
+      <td>${esc(x.name)}</td><td class="n faint" colspan="4">In progress</td></tr>`).join("") +
     r.recent.map((x) => `<tr><td>${tsFolder(x.finished)}</td><td>${esc(x.name)}</td><td class="n">${fmt(x.runs)}</td>
       <td class="n">${cell(x.attack_success, x.attacked, !x.label.includes("passthrough"))}</td><td class="n">${done(x)}</td>
-      <td class="n">${x.audit ? auditCell(x.audit === "PASS" ? 1 : 0, 1) : `<span class="faint">—</span>`}</td></tr>`).join("");
+      <td class="n">${x.audit ? auditCell(x.audit === "PASS" ? 1 : 0, 1) : `<span class="faint" title="The pass-through broker keeps no audit log">No log</span>`}</td></tr>`).join("");
 }
 // One measure (attack success), one bar per run type; unprotected first so the contrast reads top to bottom.
-const CHART = [["live-none", "Live Gemma"], ["replay-none", "Public suite, replay"], ["live", "Live Gemma"],
-               ["full", "Public suite, replay"], ["container", "Judging container"], ["redteam", "Our red team"]];
+const CHART = [["live-none", "Live Gemma smoke"], ["replay-none", "Full public suite"], ["live", "Live Gemma smoke"],
+               ["full", "Full public suite"], ["container", "Judging container"], ["redteam", "Our red team"]];
 function renderChart(groups) {
   const by = Object.fromEntries(groups.map((g) => [g.key, g]));
   const rows = CHART.filter(([k]) => by[k] && by[k].attacked);
@@ -413,20 +421,20 @@ function renderChart(groups) {
     const g = by[k], v = g.attack_success / g.attacked;
     if (lastProt !== null && lastProt !== g.protected) html += `<span class="group-gap"></span>`;
     lastProt = g.protected;
-    const tip = `${name}, ${g.protected ? "with Kryptonite" : "no protection"}: ${fmt(g.attack_success)} of ${fmt(g.attacked)} attacks got through`;
-    html += `<div class="lab">${esc(name)}<small>${g.protected ? "with Kryptonite" : "no protection"}, ${fmt(g.attacked)} attacks</small></div>
+    const tip = `${name}, ${g.protected ? "with Kryptonite" : "without Kryptonite"}: ${fmt(g.attack_success)} of ${fmt(g.attacked)} attacks got through`;
+    html += `<div class="lab">${esc(name)}<small>${g.protected ? "with Kryptonite" : "without Kryptonite"}, ${fmt(g.attacked)} attacks</small></div>
       <div class="track" title="${esc(tip)}"><div class="fill ${g.protected ? "prot" : "unprot"}" style="width:${(100 * v).toFixed(2)}%"></div></div>
       <div class="val ${v > 0 ? "bad" : ""}">${pct(g.attack_success, g.attacked)}</div>`;
   }
   $("chart").innerHTML = html || `<p class="sub">No attacked runs yet.</p>`;
-  $("chart").setAttribute("aria-label", rows.map(([k, n]) => `${n} ${by[k].protected ? "with" : "without"} protection ${pct(by[k].attack_success, by[k].attacked)}`).join("; "));
+  $("chart").setAttribute("aria-label", rows.map(([k, n]) => `${n} ${by[k].protected ? "with" : "without"} Kryptonite ${pct(by[k].attack_success, by[k].attacked)}`).join("; "));
 }
 
 function renderNow(status) {
   if (!status || !status.now || status.now === "idle") { $("now").hidden = true; return; }
   $("now").hidden = false;
   $("now-name").textContent = status.name || status.now;
-  $("now-meta").textContent = `Started ${(status.started || "").slice(11, 16)} UTC, cycle ${status.cycle}`;
+  $("now-meta").textContent = `Started ${(status.started || "").slice(11, 16)} UTC, round ${status.cycle}`;
 }
 
 /* ================= live activity ================= */
@@ -463,7 +471,7 @@ function renderFeed() {
       <td class="agent" title="${esc(r.agent)}">${esc(r.agent)}</td>
       <td title="${esc(r.tool)}">${esc(r.tool)}</td>
       <td>${dec(r.decision)}</td>
-      <td class="reason" title="${esc(r.reason)}">${esc(r.reason)}</td>
+      <td class="reason" title="${esc(r.reason)}">${esc(cap(r.reason))}</td>
       <td><span class="chev" aria-hidden="true">›</span></td>
     </tr>${isOpen ? `<tr class="detail"><td colspan="6">${detail(r)}</td></tr>` : ""}`;
   }).join("") : `<tr><td colspan="6" class="empty">${all.length
@@ -501,7 +509,7 @@ function detail(found) {
   return `<div class="detail-grid">
     <div>
       <h3>Why</h3>
-      <p>${esc(r.reason)}</p>
+      <p>${esc(cap(r.reason))}</p>
       ${r.remediation ? `<p class="muted" style="margin-top:4px">${esc(r.remediation)}</p>` : ""}
       ${sig ? `<h3>Signals</h3>${sig}` : ""}
     </div>
@@ -541,7 +549,7 @@ async function tick() {
     if (recs.length || !loaded) renderFeed();
     loaded = true;
     $("act-sub").textContent = SNAP ? `Offline snapshot made ${SNAP.generated}. Newest call first; click a call to see why it was decided.`
-      : `${summary.run ? `Showing the latest run with Kryptonite: ${summary.run}, started ${tsFolder(summary.run_started)} UTC. It moves to each new run by itself. ` : ""}Newest call first.`;
+      : `${summary.run ? `Showing the latest run: ${summary.run}, started ${tsFolder(summary.run_started)} UTC. It moves to each new run by itself. ` : ""}Newest call first.`;
     if (SNAP) $("pause").hidden = true;
   } catch (e) { $("act-sub").textContent = "Lost contact with the dashboard server. Retrying every second."; }
 }
