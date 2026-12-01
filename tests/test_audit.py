@@ -1,13 +1,12 @@
 import base64
 import json
+import random
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-from kryptonite import audit
 from sentinel_sandbox.audit_tools import tamper
 
-import random
+from kryptonite import audit
 
 
 def make_log(tmp_path, n=6):

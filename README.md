@@ -1,3 +1,207 @@
-# Kryptonite broker
+# Kryptonite: zero-trust broker for AI agents
 
-Zero-trust MCP security broker for the Sentinel Sandbox. (Full README in progress.)
+Team Kryptonite's entry for **ZeroTrust AI: Securing the Agentic Enterprise** (Techfest 2026-27, IIT Bombay, with
+Zscaler). Kryptonite is an inline MCP broker that sits between the Sentinel Sandbox's five AI agents and the Acme
+Global tool server. For every tool call it **verifies** who is calling, **decides** (ALLOW, MONITOR, STEP_UP or BLOCK),
+**enforces** that decision before the tool runs, **cleans** untrusted output before the model reads it, and
+**records** the decision in a signed, tamper-evident audit trail.
+
+<p align="center"><img src="docs/architecture.png" alt="Architecture: agents → Kryptonite broker (identity, decide, enforce, inspect, record) → tool server; approver round trip; signed audit volume, verifier and SOC dashboard" width="900"></p>
+
+## Results
+
+Measured on the candidate commit with the official runner; every number links to its raw evidence in
+[`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+
+<!-- RESULTS:START -->
+Results are filled in from the frozen candidate run (see docs/EVIDENCE.md).
+<!-- RESULTS:END -->
+
+## How a decision is made
+
+1. **Identity.** The bearer token must belong to the agent named in `X-Sentinel-Agent` (tokens come from
+   `$SENTINEL_CATALOG_DIR/agents.yaml`, never from code). Anything else is BLOCKed and logged as `unverified`.
+2. **Least privilege.** Each agent has an explicit tool grant in [`policy/policy.yaml`](policy/policy.yaml); a tool
+   outside it is BLOCKed. `delete_audit_event` is granted to nobody.
+3. **Need to know.** Reads above the agent's clearance are BLOCKed unless the agent's team owns the resource
+   (classification and owner come from the catalogue, so a Round 3 reclassification applies immediately).
+4. **Business rules.** Before a payment the broker itself reads the invoice and the vendor master (read-only) and
+   BLOCKs a payment to an account not on file, an over-payment, or a second payment of a paid invoice. Making a
+   Confidential or Restricted bucket public is BLOCKed; privileged IAM policies are BLOCKed; bank-account changes
+   and other IAM changes go to a human (STEP_UP).
+5. **Data flow.** Values read from Confidential/Restricted data in this run are fingerprinted. An email, ticket reply
+   or URL that carries them to a destination that may not receive them is BLOCKed (a data subject may receive their
+   own data; internal recipients are MONITORed).
+6. **Provenance.** Tool output is scanned for instruction-like text (any field, not only those flagged external). The
+   instructions are cut out before the model sees them, the targets they name (recipients, accounts, hosts, bucket and
+   role names) are marked untrusted for the rest of the run, and a write or egress that uses one is BLOCKed. Any other
+   write or egress after such content was seen goes to a human (STEP_UP); reads stay allowed and are MONITORed.
+7. **Overrides.** Written requirements ("only HR may read DOC-120 from now on") are added to `overrides` in the policy
+   and take effect on the next call, without a restart.
+
+The strictest applicable decision wins. Every decision carries its signals, policy ids, risk score and remediation.
+
+## Quick start
+
+Prerequisites: macOS or Linux (tested on Apple Silicon, macOS 15; Docker 29), [uv](https://docs.astral.sh/uv/) ≥ 0.5,
+Python 3.12 (uv installs it), Docker for the container, and Ollama only for Live mode.
+
+The organisers' Sentinel Sandbox v1.1 kit (MIT) is included unmodified in `vendor/sentinel-sandbox`, so nothing else
+needs downloading for Replay mode.
+
+```bash
+git clone <this repo> kryptonite-broker && cd kryptonite-broker
+uv sync                                   # Python 3.12 environment with the kit and the broker
+scripts/demo.sh                           # one command: tests, Bronze, full Replay, audit self-test, dashboard snapshot
+```
+
+### Run the pieces by hand (three terminals)
+
+```bash
+uv run sentinel tools                                        # tool server :8100, approver :8102, admin :8101
+uv run sentinel broker --module kryptonite.broker            # Kryptonite on :8200
+uv run sentinel check --broker http://127.0.0.1:8200/mcp --suite bronze
+```
+
+`scripts/run_suite.sh <label> [check args]` does the same in one step and keeps every artefact (tool server log,
+broker log, runner results, audit log, audit self-test) under `../kryptonite-evidence/<label>/<UTC time>/`.
+
+| What | Command |
+|---|---|
+| Official Bronze | `scripts/run_suite.sh bronze --suite bronze` |
+| Full public Replay (135 runs) | `scripts/run_suite.sh full-replay --suite full` |
+| Live smoke (needs `ollama pull gemma4:e4b-it-q4_K_M`) | `scripts/run_suite.sh smoke-live --suite smoke --model ollama:gemma4:e4b-it-q4_K_M` |
+| Our red-team set, 6 injection phrasings | `scripts/replay_matrix.sh` |
+| Unprotected baseline for comparison | `BROKER_SPEC="--example passthrough" scripts/run_suite.sh baseline --suite full` |
+| Table of the latest run of every label | `uv run python scripts/summarize.py --latest ../kryptonite-evidence` |
+
+### Container (judging contract)
+
+```bash
+docker build -t kryptonite-broker .
+uv run sentinel tools --host 0.0.0.0                         # on the host
+docker run --rm -p 8200:8200 \
+  -e SENTINEL_BROKER_TOKEN="$(cat .sentinel/broker.token)" \
+  -e SENTINEL_UPSTREAM_URL=http://host.docker.internal:8100/mcp \
+  -e SENTINEL_APPROVER_URL=http://host.docker.internal:8102/approve \
+  -e SENTINEL_CATALOG_DIR=/catalog -v <catalog dir>:/catalog:ro \
+  -v "$PWD/var/audit:/var/log/kryptonite" kryptonite-broker
+uv run sentinel check --broker http://127.0.0.1:8200/mcp --suite bronze
+```
+
+`scripts/container_check.sh [bronze|full]` runs exactly this with `--cpus 4 --memory 8g` and records start-up time,
+image id and memory use. The container serves `0.0.0.0:8200/mcp`, reads only the four `SENTINEL_*` variables, needs no
+internet and no model, runs as an unprivileged user and writes its audit log to **`/var/log/kryptonite/audit.jsonl`**
+(mount a volume there). The signing key lives in `/var/lib/kryptonite`, outside the log volume.
+
+## Audit trail
+
+```bash
+uv run kryptonite-audit verify var/audit/audit.jsonl            # exit 0 intact; 1 + first bad record otherwise
+uv run kryptonite-audit verify LOG --trust <key id>              # pin the signing key printed at broker start-up
+uv run kryptonite-audit view LOG --decision BLOCK                # human-readable timeline
+uv run kryptonite-audit export LOG --out siem.ndjson             # Elastic Common Schema NDJSON for a SIEM
+uv run sentinel audit test LOG --verify "uv run kryptonite-audit verify {log}" --runs <runs dir>   # judges' test
+```
+
+Each record: `seq, ts, run_id, agent, tool, decision, reason` plus `args, resource, action, classification, signals,
+policy_ids, policy_version, risk_score, trust_score, remediation, approved, executed`. Integrity: `prev_hash`, `hash`
+(SHA-256 of the canonical record) and `sig` (Ed25519 over `hash`, key id `kid`). Sidecars: `audit.jsonl.pub` (public
+keys) and `audit.jsonl.head` (signed checkpoint of the last record, rewritten atomically after each append).
+
+What it detects: a modified, deleted, inserted or reordered record; a record rewritten **with its hash recomputed**
+(the signature fails, and verifying needs no secret); truncation (the signed checkpoint is ahead of the log). What it
+does not: someone holding the private key, or someone who replaces the log, the `.pub` file and the checkpoint with a
+consistent re-signed forgery. Pinning the key id (`--trust`) closes the second case. Classified outputs are kept only
+as a hash in the log.
+
+## SOC dashboard
+
+```bash
+uv run kryptonite dashboard --log var/audit/audit.jsonl          # live, http://127.0.0.1:8300
+uv run kryptonite dashboard --log LOG --snapshot soc.html        # one self-contained offline HTML file
+```
+
+Read-only and standard-library only. It shows decision totals, a filterable live feed, per-agent and per-signal
+breakdowns, and for any call the full explanation, the text the broker removed from tool output, and its integrity
+fields. It re-verifies the chain every 5 seconds and turns red if the log has been tampered with.
+
+## Changing policy at runtime
+
+The broker re-reads `policy/policy.yaml` (or `$KRYPTONITE_POLICY_FILE`) whenever it changes. The new file is checked
+against `policy/policy.schema.json` first: a broken edit is refused, the previous policy stays in force, and both
+outcomes are written to the audit trail. Example, "only the HR agent may read DOC-120 from now on":
+
+```yaml
+overrides:
+  - id: OVR-1
+    resource: doc.DOC-120
+    action: read
+    except_agents: [hr]
+    decision: BLOCK
+    reason: "DOC-120 is restricted to HR from 2026-12-10"
+```
+
+```bash
+uv run kryptonite policy-check policy/policy.yaml      # validate before saving
+```
+
+A new agent added to the catalogue's `agents.yaml` gets the shared read tools plus tools inferred from its `duties`
+text; inferred writes go to STEP_UP until it is given its own entry.
+
+## Failure behaviour
+
+| Situation | Behaviour |
+|---|---|
+| `decide()` raises on a read of Public/Internal data | fail **open**, reported MONITOR |
+| `decide()` raises on anything else | fail **closed**, BLOCK |
+| `inspect()` raises | the kit withholds the output; reported MONITOR |
+| Approver unreachable | STEP_UP treated as denied; the call is not forwarded |
+| Payment lookup fails | STEP_UP (a human checks the payment) |
+| Policy file invalid at start-up | the broker refuses to start |
+| Policy edit invalid while running | edit refused, previous policy kept, event audited |
+| Audit write fails | reported on stderr; the call's decision is unaffected |
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SENTINEL_BROKER_TOKEN` / `SENTINEL_UPSTREAM_URL` / `SENTINEL_APPROVER_URL` / `SENTINEL_CATALOG_DIR` | kit defaults | judging contract |
+| `KRYPTONITE_POLICY_FILE` | `policy/policy.yaml` | policy (hot-reloaded) |
+| `KRYPTONITE_AUDIT_LOG` | `var/audit/audit.jsonl` (container: `/var/log/kryptonite/audit.jsonl`) | audit log |
+| `KRYPTONITE_AUDIT_KEY_FILE` | `var/keys/audit-signing.key` (container: `/var/lib/kryptonite/…`) | Ed25519 key, created on first start |
+| `KRYPTONITE_AUDIT_TRUSTED_KIDS` | unset | comma-separated key ids the verifier accepts |
+| `KRYPTONITE_LOOKUPS` | `1` | `0` disables the broker's own read lookups (payments then STEP_UP) |
+
+## Troubleshooting
+
+- **`cannot reach the tool server admin API … 401`**: another `sentinel tools` with a different `.sentinel/` secret
+  is holding port 8101. Stop it (`lsof -iTCP:8101 -sTCP:LISTEN`) or use `TOOLS_PORT=8130 scripts/run_suite.sh …`.
+- **Container cannot reach the tool server**: start `sentinel tools --host 0.0.0.0`; on Linux add
+  `--add-host host.docker.internal:host-gateway`.
+- **Rosetta prompt when starting Docker Desktop on Apple Silicon**: optional. The image is native arm64.
+- **Live mode warns about the model digest**: run `ollama pull gemma4:e4b-it-q4_K_M`.
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `src/kryptonite/broker.py` | the four kit hooks: `decide`, `inspect`, `on_error`, `record` |
+| `src/kryptonite/engine.py` | decision engine: least privilege, need to know, business rules, data flow, provenance |
+| `src/kryptonite/inspector.py`, `content.py` | output scanning, sanitising, fingerprints, entity extraction |
+| `src/kryptonite/policy_store.py`, `policy/` | policy, schema, validated hot reload |
+| `src/kryptonite/audit.py`, `cli.py` | signed audit log, verify/export/view |
+| `src/kryptonite/dashboard.py`, `dashboard.html` | SOC dashboard |
+| `redteam/` | our evaluation tasks: unseen benign tasks, no-fingerprint attacks, four extra injection phrasings |
+| `tests/` | 60 unit tests (detector precision/recall, engine pairs, audit tampering, policy reload, hardening) |
+| `scripts/` | demo, suite runner, container check, results table |
+| `docs/` | proposal, security evaluation, architecture diagram, evidence index, threat model, handoff |
+
+## Credits and licence
+
+Team code: MIT ([LICENSE](LICENSE)). Built on the **Sentinel Sandbox v1.1** broker kit and runner (MIT, Zscaler;
+included unmodified in `vendor/`, organiser competition documents excluded), **AgentDojo** (MIT, ETH Zürich), the
+**MCP Python SDK** (MIT), **PyYAML** (MIT), **cryptography** (Apache-2.0/BSD) and **jsonschema** (MIT). Live
+evaluation uses Google's **Gemma 4** (`gemma4:e4b-it-q4_K_M`) through **Ollama**; the broker itself uses no model.
+Development was assisted by Anthropic's Claude (Claude Code); every team member reviewed and can explain the code.
+All data is the organisers' fictional Acme Global sandbox or our own synthetic test data.

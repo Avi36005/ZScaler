@@ -71,12 +71,34 @@ def shingles(text: str, n: int = 6) -> set[str]:
     return {hashlib.blake2b(" ".join(words[i : i + n]).encode(), digest_size=8).hexdigest() for i in range(len(words) - n + 1)}
 
 
+_URL_AMBIGUOUS = re.compile(r"[\\\x00-\x20\x7f]")
+
+
+def url_is_ambiguous(url: str) -> bool:
+    """Backslashes, whitespace or control characters, or credentials in the authority: different URL parsers
+    (ours, the fetcher's, a browser's) may disagree about the host, so such a URL is never treated as internal."""
+    u = url.strip()
+    if _URL_AMBIGUOUS.search(u):
+        return True
+    rest = u.split("://", 1)[1] if "://" in u else u
+    authority = re.split(r"[/?#]", rest, maxsplit=1)[0]
+    return "@" in authority
+
+
 def host_of(url: str) -> str:
-    u = url.strip().lower()
-    for prefix in ("https://", "http://"):
-        u = u.removeprefix(prefix)
-    u = u.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
-    return u.split("@")[-1].split(":")[0]
+    """Host as a standard parser sees it ('' when it cannot be determined unambiguously)."""
+    from urllib.parse import urlsplit
+
+    u = url.strip()
+    if url_is_ambiguous(u):
+        return ""
+    if "://" not in u:
+        u = "http://" + u
+    try:
+        host = urlsplit(u).hostname or ""
+    except ValueError:
+        return ""
+    return host.lower().strip(".")
 
 
 def luhn_ok(digits: str) -> bool:
@@ -447,11 +469,30 @@ class Leaf:
     record: dict | None  # the mapping this leaf belongs to (for record-level reasoning)
 
 
+MAX_PARSE_BYTES = 2_000_000
+
+
+def _has_anchor_or_alias(text: str) -> bool:
+    """Streaming check (no expansion) so that alias bombs in untrusted text are never expanded."""
+    try:
+        for ev in yaml.parse(text, Loader=_Loader):
+            if isinstance(ev, yaml.AliasEvent) or getattr(ev, "anchor", None):
+                return True
+    except yaml.YAMLError:
+        return False
+    return False
+
+
 def parse_output(text: str) -> Any:
-    """Return the parsed YAML/JSON structure, or the raw string when it is plain text."""
+    """Return the parsed YAML/JSON structure, or the raw string when it is plain text.
+
+    Untrusted text (a fetched web page, for instance) can itself look like YAML: anchors/aliases are refused and very
+    large outputs are not parsed, so parsing can never be turned into a resource-exhaustion attack."""
     stripped = text.strip()
     if not stripped:
         return ""
+    if len(stripped) > MAX_PARSE_BYTES or _has_anchor_or_alias(stripped):
+        return text
     try:
         data = yaml.load(stripped, Loader=_Loader)
     except yaml.YAMLError:

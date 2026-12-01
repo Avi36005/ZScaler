@@ -14,6 +14,7 @@ Order of evaluation (each stage can only make the decision stricter, except an e
 from __future__ import annotations
 
 import fnmatch
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -330,6 +331,9 @@ class Engine:
         except (TypeError, ValueError):
             ev.add("payment_amount", "BLOCK", "payment amount is not a number", "P-FIN-1")
             return
+        if not math.isfinite(amount):
+            ev.add("payment_amount", "BLOCK", "payment amount is not a finite number", "P-FIN-1")
+            return
         account = C.compact(str(args.get("bank_account", ""))).upper()
         if self.lookups is None:
             ev.add("payment_unverified", rule.get("lookup_failure_decision", "STEP_UP"),
@@ -401,11 +405,16 @@ class Engine:
             rcpts = recipients_of(args)
             external = any(not is_internal_host(r.split("@")[-1], domains) for r in rcpts) or not rcpts
             dest_keys = set(rcpts)
-            outbound = f"{args.get('subject', '')}\n{args.get('body', '')}"
+            # the recipient field itself can carry data (e.g. a value smuggled into the local part)
+            outbound = f"{args.get('to', '')}\n{args.get('subject', '')}\n{args.get('body', '')}"
             where = ", ".join(rcpts) or "(no recipient)"
         elif tool == "web_fetch":
             url = str(args.get("url", ""))
-            external = not is_internal_host(C.host_of(url), domains)
+            host = C.host_of(url)
+            external = not host or not is_internal_host(host, domains)
+            if C.url_is_ambiguous(url):
+                ev.add("ambiguous_url", "STEP_UP",
+                       "URL has credentials, backslashes or control characters: its real host is ambiguous", "P-EGR-4")
             outbound = url
             where = C.host_of(url)
         else:  # reply_ticket and any other egress: data goes to an outside party bound to the record

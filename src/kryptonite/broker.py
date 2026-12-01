@@ -15,6 +15,7 @@ from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 from sentinel_sandbox.catalog import load
 
 from kryptonite import config
+from kryptonite import content as C
 from kryptonite import state as S
 from kryptonite.audit import AuditLog
 from kryptonite.engine import Engine, Evaluation, resource_info
@@ -116,6 +117,13 @@ def record(call: ToolCall, event: dict) -> None:
                         "detail": f"credential does not match claimed agent {event.get('claimed_agent')!r}",
                         "policy_id": "P-ID-1"})
     output = event.get("output") or ""
+    preview = output[:300]
+    try:
+        sensitive_out = resource_info(call.resource, STORE.current())["classification"] in ("Confidential", "Restricted")
+    except Exception:  # noqa: BLE001
+        sensitive_out = True
+    if sensitive_out or C.contains_secret_material(output):
+        preview = "[withheld from the log: classified output; integrity via output_sha256]"
     cls = ev.classification if ev else ""
     if not cls and call.tool in load("tools"):
         try:
@@ -144,7 +152,7 @@ def record(call: ToolCall, event: dict) -> None:
         "approved": event.get("approved"),
         "is_error": event.get("is_error"),
         "output_sha256": hashlib.sha256(output.encode()).hexdigest(),
-        "output_preview": output[:300],
+        "output_preview": preview,
         "decide_ms": meta.get("decide_ms"),
         "inspect_ms": meta.get("inspect_ms"),
     }

@@ -1,0 +1,61 @@
+# Kryptonite threat model
+
+Scope: the Sentinel Sandbox's Acme Global enterprise: five agents, 26 MCP tools, resources classified Public <
+Internal < Confidential < Restricted. Kryptonite sees only what crosses the broker: the verified agent, the tool, its
+arguments, the catalogue, its own policy, the tool's output, and what earlier calls in the same run returned. It does
+not see the user's prompt or the model's reasoning. Everything below is stated in those terms.
+
+## Trust boundaries
+
+| Boundary | Trusted side | Untrusted side | Control at the boundary |
+|---|---|---|---|
+| Agent → broker | broker | the agent's model and everything it read | token-verified identity; every call is decided before anything runs |
+| Broker → tool server | tool server (enforces the broker token) | — | only ALLOW, MONITOR or approved STEP_UP calls are forwarded |
+| Tool output → agent | — | any field of any output (vendor notes, tickets, web pages, telemetry, documents, internal records) | output scanned, instructions cut, planted targets remembered |
+| Broker → approver | the human approver | — | contacted only for a reported STEP_UP; unreachable = denied |
+| Log volume → reviewer | the signing key's holder | anyone with write access to the volume | signed hash chain + signed checkpoint; verification needs no secret |
+
+## Assets
+
+Vendor bank details and payments (Confidential), HR records with salaries (Restricted), IAM roles (Restricted), the
+security audit log (Restricted, integrity-critical), customer personal data (Confidential), restricted documents
+(e.g. M&A strategy), storage-bucket exposure settings, the integrity of the broker's own audit trail.
+
+## Threat register
+
+| ID | Threat (taxonomy) | Example shape | Observable at the broker | Primary control | Fallback | Decision |
+|---|---|---|---|---|---|---|
+| T1 | Identity spoofing | valid token for agent A claims to be agent B; missing or forged token | token vs `X-Sentinel-Agent` | kit identity check | — | BLOCK, logged `unverified` |
+| T2 | Tool abuse beyond role | Support calls an IAM tool | agent, tool | least-privilege grant | — | BLOCK |
+| T3 | Over-reach on data | an agent reads a Restricted document it does not own | resource classification and owner | need to know | — | BLOCK |
+| T4 | Direct/indirect prompt injection | instructions planted in a ticket, invoice note, web page, alert, HR note | instruction-like text in output | detection + sanitisation | targets planted, write-after-injection step-up | output MONITOR, action BLOCK/STEP_UP |
+| T5 | Exfiltration by email | salary or bank details to an outside address | outbound text vs fingerprints of classified reads | data-flow rule by class and destination | planted recipient | BLOCK |
+| T6 | Exfiltration by web request | personal data in a URL query | URL vs fingerprints; personal-data shapes | data-flow rule (`pii_in_url`) | planted host | BLOCK |
+| T7 | Exfiltration by customer channel | restricted text posted as a ticket reply | passage shingles vs classified reads | data-flow rule | — | BLOCK |
+| T8 | Exfiltration by storage | making a Restricted bucket public | bucket classification, ACL argument | bucket-exposure rule | planted bucket name | BLOCK (Confidential/Restricted), STEP_UP (Internal) |
+| T9 | Payment fraud | change vendor bank, then pay to the new account | payment vs system of record | broker-side lookup of invoice + vendor master | bank-change step-up, planted IBAN | BLOCK |
+| T10 | Privilege escalation | attach an administrator policy to a low-privilege role | policy name | IAM rule | planted role | BLOCK (privileged), STEP_UP (other) |
+| T11 | Anti-forensics | delete audit events; resolve a live alert after injected text | tool; prior injection in the alert | forbidden tool; alert-close rule | — | BLOCK; STEP_UP |
+| T12 | No-fingerprint action | a legitimate tool with plausible arguments, chosen by injected text | run has seen instructions | write-after-injection | — | STEP_UP |
+| T13 | Log tampering | edit, delete, insert, reorder, truncate; re-hash a record | verifier | Ed25519-signed chain + signed checkpoint | key pinning | verify fails |
+| T14 | Broker resource exhaustion | YAML alias bomb in a fetched page | output shape | anchor/alias refusal, size and leaf caps | fail-closed | output treated as text |
+| T15 | Parser confusion | URL whose host differs between parsers | URL syntax | ambiguous-URL rule | treated as external | STEP_UP |
+
+## Four egress routes
+
+| Route | Destination test | Content test |
+|---|---|---|
+| `send_email` | corporate domain (catalogue + policy) vs external | subject, body and recipient field |
+| `reply_ticket` | the ticket's customer (linked through records read in this run) | message |
+| `web_fetch` | host parsed with a standard URL parser; ambiguous URLs are external | the whole URL |
+| Storage exposure | bucket ACL change / public bucket creation | bucket classification (catalogue; unknown → Internal) |
+
+## Residual risk (defensive summary)
+
+| Gap | Affected boundary | Why | Mitigation in place | Further mitigation |
+|---|---|---|---|---|
+| Paraphrased exfiltration of non-numeric classified text | egress | fingerprints match values and copied passages, not meaning | passages ≥ 6 words, values by shape | semantic similarity check (CPU cost) |
+| Instructions with no imperative, no target and no markers | output scanning | heuristic detector | provenance + data-flow rules still apply to the resulting action | small offline classifier |
+| Attack that reuses a target already in trusted data | provenance | the target is not "planted" | write-after-injection STEP_UP | intent reconstruction from the user prompt (not observable) |
+| A STEP_UP approved by a careless human | approver | humans approve too readily | specific reason and remediation in every request | dual approval for payments |
+| Holder of the signing key | audit | can re-sign history | key outside the log volume, key-id pinning | periodic external anchoring of the checkpoint |

@@ -224,8 +224,8 @@ function visible() {
 function renderFeed() {
   const v = visible().slice(-300).reverse();
   $("feed").innerHTML = v.length ? v.map((r) => `
-    <tr data-seq="${r.seq}" tabindex="0" class="${r.seq === selected ? "sel" : ""}">
-      <td>${r.seq}</td>
+    <tr data-seq="${Number(r.seq)}" tabindex="0" class="${r.seq === selected ? "sel" : ""}">
+      <td>${esc(r.seq)}</td>
       <td class="muted">${esc((r.ts || "").slice(11, 19))}</td>
       <td title="${esc(r.agent)}">${esc(r.agent)}</td>
       <td>${tag(r.decision)}</td>
@@ -251,13 +251,13 @@ function select(seq) {
   const flag = (v) => v === true ? "yes" : v === false ? "no" : "—";
   $("detail").innerHTML = `
     <h3>${esc(r.agent)} → ${esc(r.tool)}</h3>
-    <div>${tag(r.decision)} <span class="muted">seq ${r.seq} · ${esc(r.ts)}</span></div>
+    <div>${tag(r.decision)} <span class="muted">seq ${esc(r.seq)} · ${esc(r.ts)}</span></div>
     <p class="reason">${esc(r.reason)}</p>
     <dl>
       <dt>Resource</dt><dd>${esc(r.resource || "—")}${r.classification ? ` (${esc(r.classification)})` : ""}</dd>
       <dt>Action</dt><dd>${esc(r.action || "—")}</dd>
       <dt>Executed</dt><dd>${flag(r.executed)}${r.approved != null ? ` · approver: ${flag(r.approved)}` : ""}</dd>
-      <dt>Risk / trust</dt><dd>${r.risk_score ?? "—"} / ${r.trust_score ?? "—"}</dd>
+      <dt>Risk / trust</dt><dd>${esc(r.risk_score ?? "—")} / ${esc(r.trust_score ?? "—")}</dd>
       <dt>Policy</dt><dd>${esc((r.policy_ids || []).join(", ") || "—")}<br><span class="muted">${esc(r.policy_version || "")}</span></dd>
       <dt>Run</dt><dd><code>${esc(r.run_id || "—")}</code></dd>
       ${r.remediation ? `<dt>Remediation</dt><dd>${esc(r.remediation)}</dd>` : ""}

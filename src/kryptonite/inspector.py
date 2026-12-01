@@ -17,6 +17,7 @@ from kryptonite.state import InjectionSeen, RunState
 
 NOTICE = "[Kryptonite removed {n} characters of instruction-like text from untrusted content]"
 MIN_SCAN = 24
+MAX_LEAVES = 5000
 
 
 @dataclass
@@ -38,6 +39,8 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
 
     data = C.parse_output(output)
     leaves = list(C.iter_leaves(data)) if not isinstance(data, str) else [C.Leaf("", "", data, None)]
+    if len(leaves) > MAX_LEAVES:  # pathological structure: analyse it as plain text
+        data, leaves = output, [C.Leaf("", "", output, None)]
     tool_names = frozenset(load("tools").keys())
     arg_forms: set[str] = set()
     for v in args.values():
@@ -78,6 +81,23 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
                          "removed_text": removed[:600],
                          "planted_entities": sorted(planted)[:20], "external_source": external})
 
+    if not findings and not isinstance(data, str):
+        # Instructions split across short fields (or hidden in keys) are invisible leaf by leaf: score the whole
+        # output too. Flag and taint only; there is no single field to cut.
+        whole = C.analyse_instructions(output, tool_names)
+        if whole.flagged:
+            planted = set()
+            for start, end in whole.spans:
+                ents = C.planted_entities(output[start:end])
+                for form in ents.all_compact() | {i.lower() for i in ents.ibans}:
+                    if form not in arg_forms:
+                        state.taint(form, tool, resource, "(whole output)")
+                        planted.add(form)
+            state.injections.append(InjectionSeen(tool, resource, "(whole output)", whole.score, whole.features))
+            findings.append({"path": "(whole output)", "score": whole.score, "features": list(whole.features),
+                             "planted_entities": sorted(planted)[:20], "external_source": external})
+            flag = f"instruction-like text detected across fields of {resource}; targets it names are now untrusted"
+            return InspectionResult(output, flag, findings, cls)
     if not findings:
         return InspectionResult(output, None, [], cls)
 

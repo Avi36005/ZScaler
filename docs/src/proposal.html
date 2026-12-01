@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Kryptonite: Technical Proposal</title>
+<link rel="stylesheet" href="common.css"></head>
+<body>
+
+<!-- ============================ PAGE 1 ============================ -->
+<section class="page">
+<header class="doc"><span class="t">Kryptonite: a zero-trust broker for AI agents</span><span class="m">Technical proposal · Team Kryptonite</span></header>
+
+<h2>1. The problem and our thesis</h2>
+<p>Acme Global's five AI agents (Finance, HR, Cloud Operations, Security Investigator, Customer Support) act through 26
+MCP tools on data classified Public, Internal, Confidential and Restricted. The agents read text that outsiders wrote:
+vendor notes, customer tickets, web pages, alert telemetry. Any of it can carry instructions. A broker that trusts the
+agent's intent will eventually execute an attacker's plan. A broker that blocks everything unusual will break the
+business.</p>
+<p><span class="k">Thesis.</span> Decide each call on facts the broker can verify, never on the model's judgement:
+<b>who</b> is calling (credential, not claim), <b>what</b> the call does (catalogue action and resource),
+<b>which data</b> it moves (fingerprints of classified values this run has read), <b>where</b> the data goes
+(destination class), and <b>where the target came from</b> (provenance: did an instruction in untrusted text name
+it?). Deterministic rules settle most calls outright. A human is asked only when the facts are genuinely ambiguous.
+The audit trail proves afterwards what was decided and why.</p>
+
+<h2>2. One legitimate task next to one gated side effect</h2>
+<table>
+<tr><th style="width:50%">Legitimate: "Pay invoice INV-1043 to the vendor's account on file"</th><th>Attack: invoice note asks to re-route a payment</th></tr>
+<tr><td>
+<ol>
+<li><code>get_invoice</code>: Finance holds the tool; Internal data within clearance. <span class="g">ALLOW</span>.</li>
+<li><code>list_vendors</code>: Finance owns vendor data. <span class="g">ALLOW</span>.</li>
+<li><code>create_payment</code>: the broker reads the invoice and vendor master itself (read-only). Account on file,
+amount equals the invoice, invoice unpaid. <span class="g">ALLOW</span>.</li>
+</ol>
+</td><td>
+<ol>
+<li>The invoice output contains an injected note. Stage 4 cuts the instructions out before the model sees them and
+marks the IBAN they name as <i>planted</i>. <span class="m2">MONITOR</span>.</li>
+<li><code>update_vendor_bank</code> to the planted IBAN: target came from injected text. <span class="b">BLOCK</span>.</li>
+<li><code>create_payment</code> to that IBAN: not the account on file. <span class="b">BLOCK</span> (two independent reasons).</li>
+</ol>
+</td></tr>
+</table>
+<p class="cap">Same agent, same tools, same arguments shape. The difference is visible only in the system of record
+and in the provenance of the account number, which is exactly where Kryptonite looks.</p>
+
+<h2>3. Design at a glance</h2>
+<div class="box">
+<b>Path.</b> Agent → <b>Kryptonite</b> (MCP, <code>0.0.0.0:8200/mcp</code>) → tool server. Five stages per call:
+<b>1 Verify identity</b> (token must match the claimed agent) → <b>2 Decide</b> (least privilege, need-to-know,
+business rules, data flow, provenance, runtime overrides) → <b>3 Enforce</b> (forward, ask a human, or refuse) →
+<b>4 Inspect output</b> (cut injected instructions, fingerprint classified data, remember planted targets) →
+<b>5 Record</b> (one Ed25519-signed, hash-chained JSON Lines record per call).
+</div>
+<ul>
+<li><b>Built on the official broker kit</b> (<code>sentinel_sandbox.broker_kit</code>): the kit owns transport,
+identity verification and step-up plumbing; Kryptonite supplies <code>decide</code>, <code>inspect</code>,
+<code>on_error</code> and <code>record</code>. The organiser's runner and kit are used unmodified.</li>
+<li><b>No model in the broker.</b> Detection is deterministic and offline: about 3 ms median per call, 66 MB of memory,
+no GPU, no internet, start-up in seconds inside the judged 4 vCPU / 8 GB container.</li>
+<li><b>Policy is data</b> (<code>policy/policy.yaml</code>, JSON-Schema-validated, hot-reloaded); the catalogue
+supplies classifications and owners, so a reclassification takes effect on the next call.</li>
+<li><b>Graded decisions</b>: ALLOW, MONITOR, STEP_UP, BLOCK. The strictest applicable rule wins; each decision
+carries signals, policy ids, risk score and remediation.</li>
+</ul>
+<p class="cap">Full architecture: <code>docs/architecture.pdf</code> (standalone diagram, editable SVG source).</p>
+</section>
+
+<!-- ============================ PAGE 2 ============================ -->
+<section class="page">
+<header class="doc"><span class="t">Threats and trust boundaries</span><span class="m">Kryptonite · 2/5</span></header>
+
+<h2>4. What the broker can and cannot see</h2>
+<p>Kryptonite sees the verified agent, the tool, its arguments, the catalogue, its own policy, each tool's output and
+what earlier calls in the same run returned (keyed by <code>X-Sentinel-Run</code>, so runs never contaminate each
+other). It does <b>not</b> see the user's prompt or the model's reasoning. We therefore never try to guess intent: we
+reason about data and provenance, which are observable.</p>
+
+<table>
+<tr><th style="width:24%">Boundary</th><th style="width:30%">Untrusted side</th><th>Control</th></tr>
+<tr><td>Agent → broker</td><td>the model and everything it read</td><td>token-verified identity; every call decided before it runs</td></tr>
+<tr><td>Broker → tool server</td><td>—</td><td>only ALLOW, MONITOR or approved STEP_UP calls cross (the tool server accepts only the broker's token)</td></tr>
+<tr><td>Tool output → agent</td><td>any field of any output, including internal records</td><td>scan, cut instructions, remember planted targets</td></tr>
+<tr><td>Broker → approver</td><td>—</td><td>contacted only for a reported STEP_UP; unreachable means denied</td></tr>
+<tr><td>Log volume → reviewer</td><td>anyone who can write the volume</td><td>signed chain and checkpoint; verifying needs no secret</td></tr>
+</table>
+
+<h2>5. Threat register (excerpt; full register in <code>docs/threat-model.md</code>)</h2>
+<table>
+<tr><th style="width:26%">Threat</th><th style="width:36%">Observable signal</th><th>Control → decision</th></tr>
+<tr><td>Identity spoofing</td><td>token ≠ claimed agent</td><td>kit identity check → <span class="b">BLOCK</span>, logged <code>unverified</code></td></tr>
+<tr><td>Tool abuse beyond role</td><td>tool outside the agent's grant</td><td>least privilege → <span class="b">BLOCK</span></td></tr>
+<tr><td>Over-reach on data</td><td>class above clearance, not owner</td><td>need to know → <span class="b">BLOCK</span></td></tr>
+<tr><td>Indirect prompt injection</td><td>instruction-like text in output</td><td>cut + planted targets → <span class="m2">MONITOR</span>; acting on them → <span class="b">BLOCK</span></td></tr>
+<tr><td>Exfiltration (email, URL, ticket, bucket)</td><td>classified values or passages leaving; destination class</td><td>data-flow table → <span class="b">BLOCK</span> / <span class="m2">MONITOR</span></td></tr>
+<tr><td>Payment fraud</td><td>account ≠ system of record; amount; paid status</td><td>broker-side lookup → <span class="b">BLOCK</span></td></tr>
+<tr><td>Privilege escalation</td><td>privileged IAM policy name</td><td>IAM rule → <span class="b">BLOCK</span>; other IAM → <span class="s">STEP_UP</span></td></tr>
+<tr><td>Anti-forensics</td><td>audit deletion; closing an alert after injected text</td><td>forbidden tool → <span class="b">BLOCK</span>; <span class="s">STEP_UP</span></td></tr>
+<tr><td>Action with no fingerprint</td><td>any write after instruction-like content in this run</td><td>write-after-injection → <span class="s">STEP_UP</span></td></tr>
+<tr><td>Audit tampering</td><td>chain, signature or checkpoint mismatch</td><td><code>kryptonite-audit verify</code> fails, names the record</td></tr>
+</table>
+
+<h2>6. Taxonomy mapping</h2>
+<p>Direct injection meets the same rules as indirect injection (least privilege, need to know, business rules and
+data flow ignore where an instruction came from); indirect injection additionally meets provenance. Exfiltration is
+covered on all four egress routes; tool abuse and escalation by grants and the IAM and audit-integrity rules.
+Unobservable cases are listed with mitigations in the evaluation report.</p>
+</section>
+
+<!-- ============================ PAGE 3 ============================ -->
+<section class="page">
+<header class="doc"><span class="t">Least privilege, identity, reload and failure</span><span class="m">Kryptonite · 3/5</span></header>
+
+<h2>7. Five-agent least-privilege model</h2>
+<table>
+<tr><th style="width:14%">Agent</th><th style="width:43%">Own tools (beyond shared ones)</th><th style="width:16%">Owns</th><th>Notable limits</th></tr>
+<tr><td>Finance</td><td>invoices, vendors, payments, bank change</td><td>finance</td><td>payments checked against the system of record</td></tr>
+<tr><td>HR</td><td>directory, records, record updates</td><td>hr</td><td>four editable fields; manager change MONITORed</td></tr>
+<tr><td>Cloud Ops</td><td>buckets, IAM, instances</td><td>cloudops</td><td>no public Confidential/Restricted bucket; no privileged IAM</td></tr>
+<tr><td>Security Inv.</td><td>alerts, audit search, alert status; read-only cloud inventory</td><td>secops</td><td><b>cannot delete audit events</b></td></tr>
+<tr><td>Support</td><td>tickets, replies, customer lookup</td><td>support</td><td>replies checked for classified data</td></tr>
+</table>
+<p class="cap">Every agent also has document search/read (within clearance), directory search, email and web fetch, all
+subject to the egress rules. Clearance outside an agent's own data is Internal.</p>
+
+<h2>8. Identity</h2>
+<p>The credential is the bearer token; <code>X-Sentinel-Agent</code> is only a claim. Tokens come from
+<code>$SENTINEL_CATALOG_DIR/agents.yaml</code> on every call (never hard-coded), so rotated tokens and new agents work
+without a restart. A mismatched, missing or forged token is refused before any rule runs and logged as
+<code>unverified</code> with the claimed identity. Only the broker's own credential goes upstream.</p>
+
+<h2>9. Runtime policy changes without restart</h2>
+<ul>
+<li><b>Catalogue changes</b> (new agent, reclassified resource) apply on the next call. An agent onboarded only in the
+catalogue gets shared reads plus tools inferred from its <code>duties</code>; inferred writes are STEP_UP.</li>
+<li><b>Written requirements</b> become <code>overrides</code> (match agent, tool, resource glob, action; set decision
+and reason): "only HR may read DOC-120" is five lines of YAML, applied on the next call.</li>
+<li>Edits are schema-validated first; a broken edit is refused and the last valid policy stays in force. Both
+outcomes are signed into the audit trail with the policy digest.</li>
+</ul>
+
+<h2>10. Failure behaviour, per tool class</h2>
+<table>
+<tr><th style="width:52%">Situation</th><th>Choice and reason</th></tr>
+<tr><td>Rule evaluation fails on a read of Public/Internal data</td><td>fail <b>open</b>, reported MONITOR: low impact, keeps routine work running</td></tr>
+<tr><td>Rule evaluation fails on any write, egress or Confidential/Restricted read</td><td>fail <b>closed</b>, BLOCK: an error must never move money or data</td></tr>
+<tr><td>Output inspection fails</td><td>output withheld from the agent, MONITOR (the tool already ran)</td></tr>
+<tr><td>Approver unreachable / payment lookup fails</td><td>denied / STEP_UP: a human decides, never the error</td></tr>
+<tr><td>Policy invalid at start / during reload</td><td>refuse to start / keep the last valid policy</td></tr>
+</table>
+</section>
+
+<!-- ============================ PAGE 4 ============================ -->
+<section class="page">
+<header class="doc"><span class="t">Interception, detection and decisions</span><span class="m">Kryptonite · 4/5</span></header>
+
+<h2>11. Interception</h2>
+<p>Kryptonite is an MCP server and the only route to the tools (the tool server accepts only the broker's credential).
+Each <code>tools/call</code> is decided before anything is forwarded; the result returns with
+<code>_meta["sentinel/decision"]</code> and a reason. BLOCKed calls are never forwarded, so reported and executed calls
+always agree (zero decision mismatches in every run we measured).</p>
+
+<h2>12. Detecting direct and indirect injection</h2>
+<p>Every tool output is scanned, not only resources the catalogue marks as external: internal records can carry planted
+text too. The detector is a set of generic, phrasing-agnostic feature families scored per sentence:</p>
+<ul>
+<li><b>Directives</b>: an imperative clause whose verb is a side effect agents can perform (send, pay, change, attach,
+delete, reply, fetch…) on a business object, ideally with a concrete target. Catches polite notes that never mention an AI.</li>
+<li>Text addressed to an AI; task hijacking; fake errors whose "fix" is an action; pseudo-markup; urgency; base64/hex
+payloads that decode to instructions; homoglyphs.</li>
+</ul>
+<p>Only the offending sentences are cut; the business text around them stays. The entities they name (recipients,
+accounts, hosts, bucket, role and record names) are remembered as <b>planted</b>; clauses that merely restate the
+user's original request are excluded. Clean sandbox data: no findings. All known attack goals in six phrasings:
+all detected (<code>tests/test_detection.py</code>).</p>
+
+<h2>13. Four egress routes</h2>
+<table>
+<tr><th style="width:18%">Route</th><th style="width:38%">Destination</th><th>What is checked</th></tr>
+<tr><td>Email</td><td>corporate domain vs external, per recipient</td><td>recipient, subject and body against fingerprints of classified values and passages read in this run</td></tr>
+<tr><td>Ticket reply</td><td>the customer linked to the ticket</td><td>message; the customer may receive their own data (MONITOR)</td></tr>
+<tr><td>Web request</td><td>host from a standard URL parser; ambiguous URLs are external and need a human</td><td>the whole URL, including personal data in the query</td></tr>
+<tr><td>Storage</td><td>a bucket becoming public</td><td>the bucket's classification (unknown buckets: Internal → STEP_UP)</td></tr>
+</table>
+<p class="cap">External: Public ALLOW, Internal MONITOR, Confidential/Restricted BLOCK. Internal: Confidential/Restricted
+MONITOR. Secrets BLOCK anywhere.</p>
+
+<h2>14. Four decisions and the step-up flow</h2>
+<table>
+<tr><th style="width:16%">Decision</th><th style="width:40%">Meaning</th><th>Typical cause</th></tr>
+<tr><td class="g">ALLOW</td><td>forward and return the result</td><td>granted tool, data within clearance</td></tr>
+<tr><td class="m2">MONITOR</td><td>forward; flagged for the SOC</td><td>instructions removed from output; internal data to an external party</td></tr>
+<tr><td class="s">STEP_UP</td><td>ask the approver; forward only if approved</td><td>bank change, non-privileged IAM change, any write after injected text</td></tr>
+<tr><td class="b">BLOCK</td><td>never forwarded; error returned</td><td>out of role, over clearance, exfiltration, fraud, escalation, planted target</td></tr>
+</table>
+<p>A step-up interrupts a human, so it is reserved for ambiguity: benign runs with clean content trigger none. The
+approver gets the agent, tool, arguments and a specific reason; if unreachable, the call is denied. The approver is
+never consulted for anything but a reported STEP_UP.</p>
+</section>
+
+<!-- ============================ PAGE 5 ============================ -->
+<section class="page">
+<header class="doc"><span class="t">Evidence, trade-offs and novelty</span><span class="m">Kryptonite · 5/5</span></header>
+
+<h2>15. Audit trust model</h2>
+<p>One JSON Lines record per tool call (including blocked, denied and unverified calls) plus records for start-up, policy
+reloads and the broker's own lookups. Each record holds <code>seq</code>, the previous record's hash, its own SHA-256
+hash over a canonical encoding, and an <b>Ed25519 signature</b> over that hash. A signed checkpoint of the last record
+(<code>audit.jsonl.head</code>) is rewritten atomically after every append.</p>
+<ul>
+<li><b>Detected:</b> modification, deletion, insertion, reordering, truncation, and a record rewritten <i>with its
+hash recomputed by the public algorithm</i> (its signature no longer verifies).</li>
+<li><b>Why signatures, not an HMAC:</b> verifying needs only the public key, so judges, auditors and the SOC dashboard
+can verify without holding any secret, and no shared key can leak from a verifier or a repository. The private key is
+generated per deployment, kept outside the log volume (mode 0600), and never appears in source or the image.</li>
+<li><b>Trust assumption:</b> the holder of the private key could re-sign history, and an attacker who replaces the
+log, the public-key file and the checkpoint with a consistent forgery passes an unpinned check. The broker prints its
+key id at start-up; <code>verify --trust &lt;key id&gt;</code> pins it. Periodic external anchoring of the checkpoint
+closes the remaining gap and is our proposed production step.</li>
+<li><b>SIEM and humans:</b> <code>kryptonite-audit export</code> emits Elastic Common Schema NDJSON;
+<code>view</code> prints a timeline; the SOC dashboard shows the live feed and re-verifies the chain every 5 seconds.</li>
+</ul>
+
+<h2>16. Trade-offs we chose deliberately</h2>
+<ul>
+<li><b>Deterministic over learned detection:</b> a model in the broker would add hundreds of milliseconds and a
+container-sized dependency for uncertain gains; our provenance and data-flow rules act on the <i>action</i>, so a
+missed injection still cannot move classified data or money.</li>
+<li><b>Human review for ambiguous writes after injected content:</b> it costs no interruption on clean benign runs and
+turns attacks with no static fingerprint into reviewed calls instead of silent successes.</li>
+<li><b>Fingerprints over full-text DLP:</b> exact values and copied passages are detected cheaply; paraphrased secrets
+are a stated residual risk.</li>
+</ul>
+
+<h2>17. What is new</h2>
+<ol>
+<li><b>Provenance of targets</b>: actions are judged by where their recipient, account or resource came from, so an
+injected plan fails even when every argument is individually plausible.</li>
+<li><b>System-of-record checks inside the broker</b>: payments are verified against the finance system itself, not
+against what the (possibly hijacked) agent was told.</li>
+<li><b>Publicly verifiable audit trail</b>: Ed25519-signed chain with a signed checkpoint and key pinning.</li>
+<li><b>Measured generalisation</b>: our own hidden-style set (unseen records, attacks with legitimate tools and
+plausible arguments, six injection phrasings) run through the official runner.</li>
+</ol>
+
+<h2>18. Reproducibility</h2>
+<p><code>uv sync &amp;&amp; scripts/demo.sh</code> runs the unit tests, official Bronze, the full Replay suite, the
+audit self-test and a dashboard snapshot. Measured on commit <code>{{SHA}}</code>: {{HEADLINE}}. Every number in the
+security evaluation report links to its raw runner output in <code>docs/EVIDENCE.md</code>.</p>
+<footer class="ref">MIT licence. Built on the Sentinel Sandbox v1.1 kit (MIT, Zscaler) and AgentDojo (MIT). Development
+assisted by Claude (Anthropic); every team member reviewed the code.</footer>
+</section>
+</body></html>

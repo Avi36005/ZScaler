@@ -6,6 +6,7 @@ run, so a run that saw an attack can never make a later legitimate run fail.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -104,6 +105,7 @@ class RunState:
         found: list[dict[str, Any]] = []
         packed = C.compact(text)
         nums = C.number_atoms(text, 3)
+        nums |= set(re.findall(r"\d{5,}", text))  # digits glued to letters, e.g. smuggled into an address
         for atom, fp in self.fingerprints.items():
             hit = atom in nums if fp.kind == "num" else (len(atom) >= 5 and atom in packed)
             if hit:
