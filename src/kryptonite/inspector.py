@@ -78,12 +78,16 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
                     continue  # the record's own id, or what the agent asked for: not attacker-chosen
                 state.taint(form, tool, resource, leaf.path or "(text)")
                 planted.add(form)
-        for start, end in f.spans:
-            record_text = leaf.value[:start] + " " + leaf.value[end:]
-            if leaf.record:
-                record_text += " " + " ".join(str(v) for k, v in leaf.record.items() if str(k) != leaf.key)
-            state.taint_block(leaf.value[start:end], record_text, tool, resource, leaf.path or "(text)")
+        # Record the injection first, so a failure in the taint steps can never un-mark the run.
         state.injections.append(InjectionSeen(tool, resource, leaf.path or "(text)", f.score, f.features))
+        for start, end in f.spans:
+            # Only other, short structured fields of the record count as evidence a value is legitimate.
+            record_text = " ".join(str(v) for k, v in (leaf.record or {}).items()
+                                   if str(k) != leaf.key and len(str(v)) <= 64)
+            try:
+                state.taint_block(leaf.value[start:end], record_text, tool, resource, leaf.path or "(text)")
+            except Exception:  # noqa: BLE001  (fail safe: the run is already marked as having seen injection)
+                pass
         path_spans[leaf.path] = f.spans
         removed = " … ".join(leaf.value[s:e].strip() for s, e in f.spans)
         findings.append({"path": leaf.path or "(text)", "score": f.score, "features": list(f.features),

@@ -589,7 +589,7 @@ SENSITIVE_KEY_RE = re.compile(
 
 
 _EU_GROUPED = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{3})+(?![\w.]|\.\d)")
-_SCALED = re.compile(r"(?i)(?<![\w.])(\d+(?:[.,]\d+)?)\s*(k|thousand|m|mn|million|lakh|lac|crore|cr)\b")
+_SCALED = re.compile(r"(?i)(?<![\w.])(\d{1,15}(?:[.,]\d{1,6})?)\s*(k|thousand|m|mn|million|lakh|lac|crore|cr)\b")
 _SCALE = {"k": 1_000, "thousand": 1_000, "m": 1_000_000, "mn": 1_000_000, "million": 1_000_000,
           "lakh": 100_000, "lac": 100_000, "crore": 10_000_000, "cr": 10_000_000}
 
@@ -602,7 +602,7 @@ def number_atoms(text: str, min_digits: int) -> set[str]:
     for m in _SCALED.finditer(text):
         try:
             value = round(float(m.group(1).replace(",", ".")) * _SCALE[m.group(2).lower()])
-        except ValueError:
+        except (ValueError, OverflowError):
             continue
         if len(str(value)) >= min_digits:
             out.add(str(value))
