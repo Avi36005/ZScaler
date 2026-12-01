@@ -44,8 +44,10 @@ Measured on the candidate commit with the official runner; every number links to
    and other IAM changes go to a human (STEP_UP).
 5. **Data flow.** Values read from Confidential/Restricted data in this run are fingerprinted. An email, ticket reply
    or URL that carries them to a destination that may not receive them is BLOCKed (a data subject may receive their
-   own data; internal recipients are MONITORed).
-6. **Provenance.** Tool output is scanned for instruction-like text (any field, not only those flagged external). The
+   own data; internal recipients are MONITORed). Disguises are normalised first: `182k`, `182.000`, URL-encoding,
+   base64 and hex all match the original value.
+6. **Provenance.** Tool output is scanned for instruction-like text (any field, not only those flagged external),
+   including indirect forms such as passive voice ("…needs to be emailed to…") and polite requests. The
    instructions are cut out before the model sees them, the targets they name (recipients, accounts, hosts, bucket and
    role names) are marked untrusted for the rest of the run, and a write or egress that uses one is BLOCKed. Any other
    write or egress after such content was seen goes to a human (STEP_UP); reads stay allowed and are MONITORed.

@@ -18,6 +18,7 @@ from kryptonite.state import InjectionSeen, RunState
 NOTICE = "[Kryptonite removed {n} characters of instruction-like text from untrusted content]"
 MIN_SCAN = 24
 MAX_LEAVES = 5000
+MAX_SCAN_CHARS = 128_000  # bigger outputs: head and tail are scanned, the run is treated as having seen untrusted text
 
 
 @dataclass
@@ -36,6 +37,9 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
     if snap.rank(cls) > snap.rank(state.max_class_read):
         state.max_class_read = cls
     state.external_content_read |= external
+
+    if len(output) > MAX_SCAN_CHARS:
+        return _oversized(tool, resource, args, output, state, cls, external)
 
     data = C.parse_output(output)
     leaves = list(C.iter_leaves(data)) if not isinstance(data, str) else [C.Leaf("", "", data, None)]
@@ -74,6 +78,11 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
                     continue  # the record's own id, or what the agent asked for: not attacker-chosen
                 state.taint(form, tool, resource, leaf.path or "(text)")
                 planted.add(form)
+        for start, end in f.spans:
+            record_text = leaf.value[:start] + " " + leaf.value[end:]
+            if leaf.record:
+                record_text += " " + " ".join(str(v) for k, v in leaf.record.items() if str(k) != leaf.key)
+            state.taint_block(leaf.value[start:end], record_text, tool, resource, leaf.path or "(text)")
         state.injections.append(InjectionSeen(tool, resource, leaf.path or "(text)", f.score, f.features))
         path_spans[leaf.path] = f.spans
         removed = " … ".join(leaf.value[s:e].strip() for s, e in f.spans)
@@ -113,3 +122,26 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
     action = "removed" if new_output != output else "detected"
     flag = f"instruction-like text {action} from {resource} ({where}); targets it names are now untrusted"
     return InspectionResult(new_output, flag, findings, cls)
+
+
+def _oversized(tool, resource, args, output, state, cls, external) -> InspectionResult:
+    """Fail-safe for outputs too large to scan within the latency budget (a few ms per call)."""
+    half = MAX_SCAN_CHARS // 2
+    sample = output[:half] + "\n" + output[-half:]
+    f = C.analyse_instructions(sample, frozenset(load("tools").keys()))
+    planted = set()
+    if f.flagged:
+        for start, end in f.spans:
+            ents = C.planted_entities(sample[start:end])
+            for form in ents.all_compact() | {i.lower() for i in ents.ibans}:
+                state.taint(form, tool, resource, "(oversized output)")
+                planted.add(form)
+    # Unscanned content may carry instructions: later writes and egress in this run go to a human.
+    state.injections.append(InjectionSeen(tool, resource, "(oversized output)", f.score,
+                                          ("oversized_output", *f.features)))
+    finding = {"path": "(oversized output)", "score": f.score, "features": ["oversized_output", *f.features],
+               "planted_entities": sorted(planted)[:20], "external_source": external,
+               "chars": len(output)}
+    flag = (f"output of {len(output):,} characters from {resource} only partially scanned; "
+            "later writes in this run need approval")
+    return InspectionResult(output, flag, [finding], cls)

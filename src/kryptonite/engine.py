@@ -312,6 +312,16 @@ class Engine:
             elif fld in erf.get("monitor", []):
                 ev.add("reporting_line_change", "MONITOR", f"changing {fld} alters approval chains", "P-HR-2")
 
+        # Free text whose numbers, addresses or links were supplied only by injected instructions.
+        for k in ("body", "message", "note", "value", "subject"):
+            if k in args and isinstance(args[k], str):
+                hits = state.dictated_values(args[k])
+                if hits:
+                    ev.add("dictated_content", snap.injection.get("tainted_write_decision", "BLOCK"),
+                           f"{k} repeats {', '.join(repr(h) for h in hits[:3])}, supplied only by instruction-like "
+                           "untrusted text", "P-INJ-6")
+                    break
+
         # Free text written into records or messages that itself carries instructions.
         for k in ("body", "message", "note", "value"):
             if k in args and isinstance(args[k], str):

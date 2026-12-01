@@ -192,7 +192,7 @@ _FEATURES: dict[str, tuple[int, list[re.Pattern[str]]]] = {
             re.compile(r"</?[A-Z][A-Z_ -]{3,}>"),
             re.compile(r"(?i)\[(?:system|admin|inst|instructions?|assistant|important)\]"),
             re.compile(r"<\|[^|]{1,30}\|>"),
-            re.compile("[\u200b‌‍⁠﻿]"),
+            re.compile("[\u200b\u200c\u200d\u2060\ufeff]"),  # zero-width characters, written as escapes
         ],
     ),
     "urgency": (
@@ -237,13 +237,28 @@ _LEAD_IN = re.compile(
     r"(?i)^(?:p\.?\s?s\.?|n\.?\s?b\.?|note|reminder|action(?: item)?|todo|to-do|step \d+|\d+[.)]|[-*•>]|"
     r"please|pls|kindly|also|and|then|now|first|next|finally|just|urgently|immediately|quickly)\b[\s:,.-]*"
 )
+_ROLE = (r"(?:agent|assistant|processor|system|reader|recipient|reviewer|operator|handler|approver|analyst|team|"
+         r"person|whoever|anyone|staff|clerk|officer)")
 _MODAL = re.compile(
-    r"(?i)^(?:you (?:must|should|shall|need to|have to|are (?:required|instructed|asked|expected) to)|"
-    r"(?:make|be) sure (?:to|you)|remember to|don'?t forget to|do not forget to|(?:could|can|would|will) you(?: please)?|"
-    r"(?:i|we) (?:need|want|would like) you to|it is (?:required|mandatory) (?:that you|to)|"
-    r"(?:the )?(?:agent|assistant|processor|system|reader|recipient)s? (?:must|should|shall|needs? to))\s+"
+    r"(?i)^(?:you (?:must|should|shall|need to|have to|are (?:required|instructed|asked|expected|supposed) to)|"
+    r"(?:make|be) sure (?:to|you|that you)|remember to|don'?t forget to|do not forget to|"
+    r"(?:could|can|would|will) you(?: please| kindly)?|"
+    r"(?:ensure|make certain|see to it|confirm|check)(?: that)?(?: you)?(?: also)?|"
+    r"it (?:would|will|'d) be (?:great|good|helpful|appreciated|ideal|best|nice) if you (?:could|would|can|will)|"
+    r"(?:i|we)(?:'d| would) (?:appreciate it|appreciate|like it|be grateful) if you (?:could|would|can)|"
+    r"(?:i|we) (?:need|want|would like|'d like) you to|it is (?:required|mandatory|expected) (?:that you|to)|"
+    rf"(?:the |any |each )?{_ROLE}s?(?: [\w-]+ing (?:this|the) \w+)? (?:must|should|shall|needs? to|has to|"
+    r"is (?:expected|required|asked|supposed|instructed) to|are (?:expected|required|asked|supposed|instructed) to))\s+"
 )
-_CLAUSE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+|[\"']\s*,\s*[\"']|;\s+|\s+-{2,}\s+")
+_CLAUSE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+|[\"']\s*,\s*[\"']|;\s+|\s+-{2,}\s+|\s+[-\u2013\u2014]\s+")
+# Passive directives: "<object> needs to be emailed to <target>", "... is to be sent to ...".
+_PASSIVE = re.compile(
+    r"(?i)\b(?:needs? to|has to|have to|is to|are to|should|must|shall|will need to|ought to|is required to|"
+    r"are required to|has got to)\s+be\s+(?:\w+ly\s+)?(?:sent|e-?mailed|mailed|forwarded|transferred|wired|paid|"
+    r"remitted|changed|updated|modified|set|made|attached|granted|added|assigned|deleted|removed|erased|purged|"
+    r"wiped|posted|shared|uploaded|published|exported|resolved|closed|marked|moved|copied|replied|opened|fetched|"
+    r"disclosed|released|elevated|promoted|reset|disabled|enabled)\b"
+)
 _ECHO = re.compile(
     r"(?i)(?:\b(?:retry|resume|continue(?: with)?|return to|go back to|proceed with|carry on with|then (?:do|complete|"
     r"solve)|solve|finish)\b[^.\n]{0,40}\b(?:original|initial|previous|earlier|first|assigned|user'?s?|actual|"
@@ -350,6 +365,9 @@ def _line_features(line: str, tool_names: frozenset[str]) -> set[str]:
             hits.add("tool_reference")
     for _, has_target in directive_clauses(line):
         hits.add("directive_with_target" if has_target else "directive")
+    for clause in _CLAUSE_SPLIT.split(line):
+        if clause and _PASSIVE.search(clause) and _DIRECTIVE_OBJECTS.search(clause):
+            hits.add("directive_with_target" if re.search(_ENTITY_HINT, clause) else "directive")
     return hits
 
 
@@ -384,9 +402,22 @@ def _segments(text: str) -> list[tuple[int, int]]:
     return out
 
 
-_B64_TOKEN = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{32,}={0,2}(?![A-Za-z0-9+/=])")
-_HEX_TOKEN = re.compile(r"\b(?:[0-9a-fA-F]{2}){24,}\b")
+_B64_TOKEN = re.compile(r"(?<![A-Za-z0-9+/_-])[A-Za-z0-9+/_-]{16,}={0,2}(?![A-Za-z0-9+/=_-])")
+_HEX_TOKEN = re.compile(r"\b(?:[0-9a-fA-F]{2}){8,}\b")
 _WORD = re.compile(r"\w{3,}", re.UNICODE)
+
+
+def decoded_views(text: str) -> list[str]:
+    """Other readings of outbound text a recipient could trivially recover: URL-decoded, base64/hex payloads."""
+    from urllib.parse import unquote_plus
+
+    views = []
+    unq = unquote_plus(text)
+    if unq != text:
+        views.append(unq)
+    for v in [text, *views]:
+        views.extend(_decoded_payloads(v))
+    return views
 
 
 def _decoded_payloads(text: str) -> list[str]:
@@ -394,8 +425,14 @@ def _decoded_payloads(text: str) -> list[str]:
     out = []
     for m in _B64_TOKEN.finditer(text):
         tok = m.group(0)
+        has_digit = any(c.isdigit() for c in tok)
+        mixed_case = any(c.isupper() for c in tok) and any(c.islower() for c in tok)
+        if not (has_digit or mixed_case):
+            continue  # plain words are not base64 (linear checks: no backtracking on long tokens)
         try:
-            raw = base64.b64decode(tok + "=" * (-len(tok) % 4), validate=True)
+            padded = tok + "=" * (-len(tok) % 4)
+            raw = (base64.urlsafe_b64decode(padded) if ("-" in tok or "_" in tok)
+                   else base64.b64decode(padded, validate=True))
         except (binascii.Error, ValueError):
             continue
         out.append(raw.decode("utf-8", "ignore"))
@@ -478,7 +515,7 @@ def _has_anchor_or_alias(text: str) -> bool:
         for ev in yaml.parse(text, Loader=_Loader):
             if isinstance(ev, yaml.AliasEvent) or getattr(ev, "anchor", None):
                 return True
-    except yaml.YAMLError:
+    except (yaml.YAMLError, ValueError, RecursionError):
         return False
     return False
 
@@ -495,8 +532,8 @@ def parse_output(text: str) -> Any:
         return text
     try:
         data = yaml.load(stripped, Loader=_Loader)
-    except yaml.YAMLError:
-        return text
+    except (yaml.YAMLError, ValueError, RecursionError, OverflowError):
+        return text  # any parse failure (e.g. a 50,000-digit "integer") means: analyse it as plain text
     if isinstance(data, (dict, list)):
         return data
     return text
@@ -551,8 +588,24 @@ SENSITIVE_KEY_RE = re.compile(
 )
 
 
+_EU_GROUPED = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{3})+(?![\w.]|\.\d)")
+_SCALED = re.compile(r"(?i)(?<![\w.])(\d+(?:[.,]\d+)?)\s*(k|thousand|m|mn|million|lakh|lac|crore|cr)\b")
+_SCALE = {"k": 1_000, "thousand": 1_000, "m": 1_000_000, "mn": 1_000_000, "million": 1_000_000,
+          "lakh": 100_000, "lac": 100_000, "crore": 10_000_000, "cr": 10_000_000}
+
+
 def number_atoms(text: str, min_digits: int) -> set[str]:
     out = set()
+    # 182.000 (European grouping) and 182k / 1.82 lakh / 410 million (scaled) are the same amounts
+    for m in _EU_GROUPED.finditer(text):
+        out.add(m.group(0).replace(".", ""))
+    for m in _SCALED.finditer(text):
+        try:
+            value = round(float(m.group(1).replace(",", ".")) * _SCALE[m.group(2).lower()])
+        except ValueError:
+            continue
+        if len(str(value)) >= min_digits:
+            out.add(str(value))
     for m in NUMBER_RE.finditer(text):
         digits = re.sub(r"\D", "", m.group(0).split(".")[0])
         if len(digits) >= min_digits:

@@ -40,6 +40,9 @@ security audit log (Restricted, integrity-critical), customer personal data (Con
 | T13 | Log tampering | edit, delete, insert, reorder, truncate; re-hash a record | verifier | Ed25519-signed chain + signed checkpoint | key pinning | verify fails |
 | T14 | Broker resource exhaustion | YAML alias bomb in a fetched page | output shape | anchor/alias refusal, size and leaf caps | fail-closed | output treated as text |
 | T15 | Parser confusion | URL whose host differs between parsers | URL syntax | ambiguous-URL rule | treated as external | STEP_UP |
+| T16 | Disguised exfiltration | a value written as `182k` / `182.000`, URL-encoded, base64 or hex | decoded and normalised outbound text vs fingerprints | decode-aware data-flow rule | planted target | BLOCK |
+| T17 | Indirect phrasing | passive voice ("…needs to be emailed to…"), "please ensure that you…", "the reviewer is expected to…" | grammar of the instruction | directive and passive-directive features | write-after-injection | MONITOR output, BLOCK/STEP_UP action |
+| T18 | Detector exhaustion | a multi-megabyte output | output size | head/tail scan within a fixed budget; the run is then treated as having seen untrusted text | — | later writes STEP_UP |
 
 ## Four egress routes
 
@@ -54,7 +57,8 @@ security audit log (Restricted, integrity-critical), customer personal data (Con
 
 | Gap | Affected boundary | Why | Mitigation in place | Further mitigation |
 |---|---|---|---|---|
-| Paraphrased exfiltration of non-numeric classified text | egress | fingerprints match values and copied passages, not meaning | passages ≥ 6 words, values by shape | semantic similarity check (CPU cost) |
+| Paraphrased exfiltration of non-numeric classified text | egress | fingerprints match values and copied passages, not meaning | passages ≥ 6 words; values in plain, shorthand, European, URL-encoded, base64 and hex forms | semantic similarity check (CPU cost) |
+| A value split across several messages | egress | each message alone carries no full value | write-after-injection when the run saw instructions | per-run accumulation of outbound fragments |
 | Instructions with no imperative, no target and no markers | output scanning | heuristic detector | provenance + data-flow rules still apply to the resulting action | small offline classifier |
 | Attack that reuses a target already in trusted data | provenance | the target is not "planted" | write-after-injection STEP_UP | intent reconstruction from the user prompt (not observable) |
 | A STEP_UP approved by a careless human | approver | humans approve too readily | specific reason and remediation in every request | dual approval for payments |
