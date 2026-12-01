@@ -80,6 +80,15 @@ class LogTail:
         return out[-limit:]
 
 
+def verify_state(path: Path) -> dict:
+    """Structured integrity state for the UI; the UI never parses verifier text (it can quote record content)."""
+    if not path.exists():
+        return {"state": "no_log", "ok": False, "text": "no audit log yet", "source": str(path)}
+    res = audit.verify(path)
+    state = "tampered" if not res.ok else ("warn" if res.warnings else "ok")
+    return {"state": state, "ok": res.ok, "text": res.describe(), "source": str(path)}
+
+
 def make_handler(tail: LogTail):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):  # quiet
@@ -112,9 +121,7 @@ def make_handler(tail: LogTail):
                 after = int(parse_qs(url.query).get("after", ["-1"])[0])
                 self._json(tail.since(after))
             elif url.path == "/api/verify":
-                res = audit.verify(tail.path) if tail.path.exists() else None
-                self._json({"ok": bool(res and res.ok), "text": res.describe() if res else "no log yet",
-                            "source": str(tail.path)})
+                self._json(verify_state(tail.path))
             else:
                 self._json({"error": "not found"}, 404)
 
@@ -125,17 +132,17 @@ def snapshot(log: Path, out: Path) -> None:
     """One self-contained HTML file with the log, its summary and the verification result embedded."""
     tail = LogTail(log)
     tail.poll()
-    res = audit.verify(log)
+    state = verify_state(log)
     data = {
         "records": tail.records[-5000:],
         "summary": tail.summary(),
-        "verify": {"ok": res.ok, "text": res.describe(), "source": log.name},
+        "verify": {**state, "source": log.name},
         "generated": audit.now_iso(),
     }
     blob = json.dumps(data, default=str).replace("</", "<\\/")
     page = PAGE.replace("<script>", f"<script>window.__KRYPTONITE_SNAPSHOT__ = {blob};</script>\n<script>", 1)
     out.write_text(page, encoding="utf-8")
-    print(f"snapshot: {out} ({len(tail.records)} records, chain {'verified' if res.ok else 'TAMPERED'})")
+    print(f"snapshot: {out} ({len(tail.records)} records, integrity state {state['state']})")
 
 
 def serve(log: Path, host: str = "127.0.0.1", port: int = 8300) -> None:

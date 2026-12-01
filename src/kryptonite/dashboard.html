@@ -323,11 +323,12 @@ async function integrity() {
   try {
     const v = await api("/api/verify");
     const el = $("integrity");
-    const noLog = /no log yet/.test(v.text || "");
-    const noHead = v.ok && /warning/.test(v.text || "");
-    el.className = "integrity " + (noLog ? "" : !v.ok ? "bad" : noHead ? "warn" : "ok");
-    el.innerHTML = `<span class="dot"></span><span>${noLog ? "No log yet" : !v.ok ? "Tampering detected"
-      : noHead ? "Chain verified · checkpoint missing" : "Chain verified"}</span>`;
+    // Fail closed: anything other than a known good state is shown as tampering.
+    const STATES = { ok: ["ok", "Chain verified"], warn: ["warn", "Chain verified · checkpoint missing"],
+                     no_log: ["", "No log yet"] };
+    const [cls, label] = STATES[v.state] || ["bad", "Tampering detected"];
+    el.className = "integrity " + cls;
+    el.innerHTML = `<span class="dot"></span><span>${label}</span>`;
     el.title = v.text;
     $("source").textContent = v.source || "Audit trail";
   } catch (e) { /* keep last state */ }

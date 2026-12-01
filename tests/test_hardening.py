@@ -59,3 +59,21 @@ def test_instructions_split_across_short_fields_detected():
     st = RunState()
     res = inspect_output("get_ticket", "support.tickets", {"ticket_id": "T-1"}, out, st, SNAP)
     assert res.flag and st.injections and "x@evil.example" in st.tainted
+
+
+def test_dashboard_integrity_state_is_structured(tmp_path):
+    import json
+
+    from kryptonite import audit
+    from kryptonite.dashboard import verify_state
+
+    assert verify_state(tmp_path / "missing.jsonl")["state"] == "no_log"
+    log = audit.AuditLog(tmp_path / "audit.jsonl", tmp_path / "k.key")
+    for i in range(3):
+        log.append({"run_id": "", "agent": "a", "tool": "t", "decision": "ALLOW", "reason": str(i)})
+    log.close()
+    assert verify_state(log.path)["state"] == "ok"
+    recs = [json.loads(x) for x in log.path.read_text().splitlines()]
+    recs[1]["kid"] = "no log yet"  # attacker-controlled text must not change the state
+    log.path.write_text("\n".join(json.dumps(r) for r in recs) + "\n")
+    assert verify_state(log.path)["state"] == "tampered"
