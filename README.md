@@ -143,6 +143,8 @@ as a hash in the log.
 ```bash
 uv run kryptonite dashboard --log var/audit/audit.jsonl          # live, http://127.0.0.1:8300
 uv run kryptonite dashboard --log LOG --snapshot soc.html        # one self-contained offline HTML file
+scripts/keep_running.sh                                          # keep measuring: replay, red team, live Gemma, forever
+uv run kryptonite dashboard --evidence ../kryptonite-evidence/continuous   # Results page adds up every finished run
 ```
 
 Read-only and standard-library only. It shows decision totals, a filterable live feed, per-agent and per-signal

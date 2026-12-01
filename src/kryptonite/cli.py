@@ -76,6 +76,9 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--host", default="127.0.0.1")
     d.add_argument("--port", type=int, default=8300)
     d.add_argument("--snapshot", type=Path, help="write a self-contained HTML snapshot instead of serving")
+    d.add_argument("--evidence", type=Path, action="append", default=[],
+                   help="evidence folder(s): add up every finished run on the Results page and follow the newest "
+                        "run's audit log (repeatable)")
     args = p.parse_args(argv)
 
     if args.cmd == "policy-check":
@@ -103,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.snapshot:
             snapshot(args.log or config.audit_log(), args.snapshot)
         else:
-            serve(args.log or config.audit_log(), args.host, args.port)
+            serve(args.log or (None if args.evidence else config.audit_log()), args.host, args.port, args.evidence)
         return 0
     return 2
 
