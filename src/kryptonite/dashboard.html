@@ -5,192 +5,330 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kryptonite SOC</title>
 <style>
+  /*FONTS*/
   :root {
-    --page: #ffffff;
-    --panel: #ffffff;
-    --subtle: #f6f7f9;
-    --line: #e4e7ec;
-    --line-strong: #d0d5dd;
-    --text: #101828;
-    --muted: #667085;
-    --focus: #1d4ed8;
-    --allow-fg: #067647;   --allow-bg: #ecfdf3;   --allow-bd: #abefc6;
-    --monitor-fg: #854a0e; --monitor-bg: #fefbe8; --monitor-bd: #fde272;
-    --step-fg: #b93815;    --step-bg: #fef6ee;    --step-bd: #f9dbaf;
-    --block-fg: #b42318;   --block-bg: #fef3f2;   --block-bd: #fecdca;
+    --paper: #ffffff;
+    --hover: #f6f8f9;
+    --selected: #eef2f7;
+    --line: #e4e8eb;
+    --line-strong: #cfd6dc;
+    --ink: #17212b;
+    --ink-2: #56626e;
+    --ink-3: #8a949e;
+    --focus: #17212b;
+    /* decision colors: validated as a set (adjacent CVD and normal-vision separation); amber is < 3:1 on white,
+       so every mark also carries height and a text label, and text never wears these colors */
+    --allow: #1f8a4c;   --allow-tint: #eaf5ef;
+    --monitor: #2f6fd6; --monitor-tint: #ebf1fc;
+    --step: #d98a00;    --step-tint: #fcf3e3;
+    --block: #c8312a;   --block-tint: #fbebea;
+    --sans: "Atkinson Next", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: "Atkinson Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --rail: 288px;
+    --inspector: 440px;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--page); color: var(--text); }
-  body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-         font-variant-numeric: tabular-nums; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); }
+  body { font: 14px/1.5 var(--sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
   button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .muted { color: var(--ink-2); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  /* ---------- top bar ---------- */
-  .top { display: flex; align-items: center; gap: 24px; padding: 14px 28px; border-bottom: 1px solid var(--line); }
-  .brand { font-weight: 650; font-size: 15px; letter-spacing: -0.01em; white-space: nowrap; }
-  .brand small { font-weight: 500; color: var(--muted); margin-left: 8px; }
-  .source { color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .integrity { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 6px;
-               font-size: 13px; font-weight: 600; white-space: nowrap; border: 1px solid var(--line); }
-  .integrity.ok { color: var(--allow-fg); background: var(--allow-bg); border-color: var(--allow-bd); }
-  .integrity.bad { color: var(--block-fg); background: var(--block-bg); border-color: var(--block-bd); }
-  .integrity.warn { color: var(--monitor-fg); background: var(--monitor-bg); border-color: var(--monitor-bd); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+  /* ================= frame: rail | main | inspector ================= */
+  .app { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr) var(--inspector); min-height: 100vh; }
+  .rail { border-right: 1px solid var(--line); position: sticky; top: 0; height: 100vh; overflow-y: auto;
+          display: flex; flex-direction: column; }
+  .main { min-width: 0; display: flex; flex-direction: column; height: 100vh; }
+  .inspector { border-left: 1px solid var(--line); position: sticky; top: 0; height: 100vh; overflow-y: auto;
+               background: var(--paper); }
 
-  .wrap { padding: 20px 28px 32px; max-width: 1600px; margin: 0 auto; }
+  /* ================= rail ================= */
+  .brand { display: flex; align-items: center; gap: 10px; padding: 18px 20px 16px; }
+  .brand svg { flex: none; }
+  .brand b { display: block; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+  .brand span { display: block; font-size: 12.5px; color: var(--ink-2); line-height: 1.3; }
 
-  /* ---------- stat strip ---------- */
-  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line);
-           border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .stat { padding: 14px 18px; background: var(--panel); min-width: 0; }
-  .stat .label { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-  .stat .value { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; }
-  .stat .share { font-size: 12.5px; color: var(--muted); }
-  .key { width: 10px; height: 10px; border-radius: 2px; border: 1px solid; flex: none; }
-  .key.ALLOW { background: var(--allow-bg); border-color: var(--allow-fg); }
-  .key.MONITOR { background: var(--monitor-bg); border-color: var(--monitor-fg); }
-  .key.STEP_UP { background: var(--step-bg); border-color: var(--step-fg); }
-  .key.BLOCK { background: var(--block-bg); border-color: var(--block-fg); }
+  .integrity { margin: 0 14px 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+  .integrity .state { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+  .integrity .state svg { flex: none; }
+  .integrity.ok .state { color: var(--allow); }
+  .integrity.warn .state { color: #8a5a00; }
+  .integrity.bad { border-color: var(--block); background: var(--block-tint); }
+  .integrity.bad .state { color: var(--block); }
+  .integrity p { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
+  .integrity .src { margin-top: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--ink-3);
+                    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  /* ---------- layout ---------- */
-  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; margin-top: 20px; align-items: start; }
-  .card { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); min-width: 0; }
-  .card-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line);
-               flex-wrap: wrap; }
-  .card-head h2 { font-size: 14px; font-weight: 600; margin: 0; }
-  .card-head .hint { color: var(--muted); font-size: 12.5px; }
-  .side { display: grid; gap: 20px; position: sticky; top: 16px; }
+  .group { padding: 14px 14px 4px; }
+  .group h2 { font-size: 13px; font-weight: 700; margin: 0 6px 8px; display: flex; justify-content: space-between;
+              align-items: baseline; }
+  .group h2 small { font-weight: 400; color: var(--ink-3); font-size: 12px; }
+  .nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+  .nav button { width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center;
+                gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; text-align: left;
+                font-size: 13.5px; }
+  .nav button:hover { background: var(--hover); }
+  .nav button[aria-pressed="true"] { background: var(--selected); font-weight: 700; }
+  .nav .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav .count { color: var(--ink-2); font-size: 12.5px; }
+  .nav .count em { font-style: normal; color: var(--ink-3); margin-left: 6px; }
+  .nav .sub { grid-column: 2 / 4; }
+  .agentbtn { grid-template-columns: minmax(0, 1fr) auto !important; row-gap: 5px !important; }
+  .agentbtn .sub { grid-column: 1 / 3; }
 
-  /* ---------- controls ---------- */
-  .controls { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
-  .seg button { background: var(--panel); border: 0; border-right: 1px solid var(--line-strong); padding: 4px 10px;
-                font-size: 12.5px; cursor: pointer; white-space: nowrap; }
-  .seg button:last-child { border-right: 0; }
-  .seg button[aria-pressed="true"] { background: var(--text); color: #fff; }
-  .search { border: 1px solid var(--line-strong); border-radius: 6px; padding: 4px 10px; width: 190px; font-size: 13px; }
-  .btn { border: 1px solid var(--line-strong); background: var(--panel); border-radius: 6px; padding: 4px 10px;
-         font-size: 12.5px; cursor: pointer; }
-  button:focus-visible, input:focus-visible, tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  /* proportion bar: 2px paper gaps between segments, rounded ends */
+  .prop { display: flex; gap: 2px; height: 8px; margin: 2px 6px 10px; }
+  .prop.thin { height: 5px; margin: 0; }
+  .prop i { display: block; height: 100%; min-width: 2px; }
+  .prop i:first-child { border-radius: 3px 0 0 3px; } .prop i:last-child { border-radius: 0 3px 3px 0; }
+  .prop i:only-child { border-radius: 3px; }
+  .bg-ALLOW { background: var(--allow); } .bg-MONITOR { background: var(--monitor); }
+  .bg-STEP_UP { background: var(--step); } .bg-BLOCK { background: var(--block); }
+  .meter { height: 4px; background: var(--hover); border-radius: 2px; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--ink-3); border-radius: 2px; }
 
-  /* ---------- tables ---------- */
+  .rail-foot { margin-top: auto; padding: 14px 20px 18px; font-size: 12px; color: var(--ink-3); line-height: 1.5; }
+
+  /* ================= main ================= */
+  .bar { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line);
+         flex-wrap: wrap; }
+  .bar h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.015em; margin: 0; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; border: 1px solid var(--line-strong);
+          border-radius: 999px; font-size: 12.5px; background: var(--paper); }
+  .chip button { border: 0; background: none; width: 20px; height: 20px; border-radius: 50%; display: grid;
+                 place-items: center; color: var(--ink-2); }
+  .chip button:hover { background: var(--hover); color: var(--ink); }
+  .tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .search { border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 10px 6px 30px; width: 240px;
+            font-size: 13px; background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%238a949e' stroke-width='1.6'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='M9.5 9.5L13 13'/%3E%3C/svg%3E") no-repeat 10px 50%; }
+  .btn { border: 1px solid var(--line-strong); background: var(--paper); border-radius: 6px; padding: 6px 12px;
+         font-size: 13px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .btn:hover { background: var(--hover); }
+  .live { width: 7px; height: 7px; border-radius: 50%; background: var(--allow); }
+  .btn[aria-pressed="true"] .live { background: var(--ink-3); }
+
+  /* trace: the one bold element */
+  .trace { padding: 18px 24px 14px; border-bottom: 1px solid var(--line); }
+  .trace-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .trace-head h2 { font-size: 15px; font-weight: 700; margin: 0; }
+  .trace-head p { margin: 0; font-size: 12.5px; color: var(--ink-2); }
+  .trace-wrap { position: relative; }
+  #trace { display: block; width: 100%; height: 76px; overflow: visible; }
+  #trace rect.t { cursor: pointer; }
+  #trace rect.t.dim { opacity: 0.16; }
+  #trace rect.t.sel { stroke: var(--ink); stroke-width: 1.5; }
+  #trace .base { stroke: var(--line-strong); stroke-width: 1; }
+  #trace .runlab { font: 11px var(--sans); fill: var(--ink-3); }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: flex-end; gap: 6px; }
+  .legend i { display: inline-block; width: 4px; border-radius: 1px 1px 0 0; }
+  .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--paper); border: 1px solid var(--line-strong);
+         border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 14px rgba(23, 33, 43, 0.10);
+         min-width: 180px; max-width: 300px; }
+  .tip b { display: block; font-size: 13px; margin: 3px 0 1px; }
+
+  /* feed */
+  .feed-wrap { flex: 1; min-height: 0; overflow: auto; }
   table { width: 100%; border-collapse: collapse; }
-  th { font-size: 12px; font-weight: 600; color: var(--muted); text-align: left; padding: 8px 12px;
-       background: var(--subtle); border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  tbody tr:last-child td { border-bottom: 0; }
   .feed { table-layout: fixed; }
-  .feed td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .feed th { position: sticky; top: 0; z-index: 1; background: var(--paper); text-align: left; font-size: 12.5px;
+             font-weight: 700; color: var(--ink-2); padding: 10px 12px; border-bottom: 1px solid var(--line-strong);
+             white-space: nowrap; }
+  .feed td { padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden;
+             text-overflow: ellipsis; }
+  .feed th:first-child, .feed td:first-child { padding-left: 24px; }
   .feed tbody tr { cursor: pointer; }
-  .feed tbody tr:hover { background: var(--subtle); }
-  .feed tbody tr.sel { background: #eef4ff; }
-  .feed .c-seq { width: 64px; } .feed .c-time { width: 96px; } .feed .c-agent { width: 96px; }
-  .feed .c-dec { width: 104px; } .feed .c-tool { width: 180px; }
-  .num { text-align: right; }
-  .muted { color: var(--muted); }
-  .scroll { max-height: calc(100vh - 290px); min-height: 320px; overflow: auto; }
-  .scroll thead th { position: sticky; top: 0; z-index: 1; }
+  .feed tbody tr:hover { background: var(--hover); }
+  .feed tbody tr.sel { background: var(--selected); box-shadow: inset 3px 0 0 var(--ink); }
+  .feed tbody tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .c-seq { width: 76px; } .c-time { width: 92px; } .c-agent { width: 104px; } .c-dec { width: 124px; }
+  .c-tool { width: 196px; }
+  .feed .agent { font-weight: 700; }
+  .feed .reason { color: var(--ink-2); }
+  .feed .empty td { padding: 40px 24px; color: var(--ink-2); white-space: normal; }
+  @keyframes fresh { from { background: #fff4d6; } to { background: transparent; } }
+  .feed tr.fresh td { animation: fresh 1.8s ease-out; }
 
-  .tag { display: inline-block; font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; padding: 1px 7px;
-         border-radius: 4px; border: 1px solid; line-height: 18px; }
-  .tag.ALLOW { color: var(--allow-fg); background: var(--allow-bg); border-color: var(--allow-bd); }
-  .tag.MONITOR { color: var(--monitor-fg); background: var(--monitor-bg); border-color: var(--monitor-bd); }
-  .tag.STEP_UP { color: var(--step-fg); background: var(--step-bg); border-color: var(--step-bd); }
-  .tag.BLOCK { color: var(--block-fg); background: var(--block-bg); border-color: var(--block-bd); }
+  /* decision tag: colored icon, ink text */
+  .tag { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 6px; border-radius: 4px;
+         font-size: 12.5px; font-weight: 700; line-height: 20px; color: var(--ink); white-space: nowrap; }
+  .tag svg { flex: none; }
+  .tag.ALLOW { background: var(--allow-tint); } .tag.MONITOR { background: var(--monitor-tint); }
+  .tag.STEP_UP { background: var(--step-tint); } .tag.BLOCK { background: var(--block-tint); }
+  .ic-ALLOW { color: var(--allow); } .ic-MONITOR { color: var(--monitor); }
+  .ic-STEP_UP { color: var(--step); } .ic-BLOCK { color: var(--block); }
 
-  /* ---------- detail ---------- */
-  .detail { padding: 14px 16px; }
-  .detail .empty { color: var(--muted); }
-  .detail h3 { font-size: 15px; margin: 0 0 4px; font-weight: 600; overflow-wrap: anywhere; }
-  .detail .reason { margin: 8px 0 12px; overflow-wrap: anywhere; }
-  dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; margin: 0 0 14px; font-size: 13px; }
-  dt { color: var(--muted); }
+  /* ================= inspector ================= */
+  .ins-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 22px;
+              border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--paper); z-index: 2; }
+  .ins-head h2 { font-size: 15px; font-weight: 700; margin: 0; }
+  .ins-head .close { display: none; }
+  .ins-body { padding: 18px 22px 28px; }
+  .ins-empty { color: var(--ink-2); max-width: 34ch; }
+  .ins-empty svg { display: block; margin-bottom: 12px; }
+  .call { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; margin: 0 0 8px;
+          overflow-wrap: anywhere; }
+  .call span { font-weight: 400; color: var(--ink-2); }
+  .verdict { border-left: 3px solid; padding: 8px 12px; margin: 12px 0 18px; border-radius: 0 6px 6px 0; }
+  .verdict.ALLOW { border-color: var(--allow); background: var(--allow-tint); }
+  .verdict.MONITOR { border-color: var(--monitor); background: var(--monitor-tint); }
+  .verdict.STEP_UP { border-color: var(--step); background: var(--step-tint); }
+  .verdict.BLOCK { border-color: var(--block); background: var(--block-tint); }
+  .verdict p { margin: 4px 0 0; overflow-wrap: anywhere; }
+  .verdict .fix { margin-top: 6px; font-size: 13px; color: var(--ink-2); }
+  .ins-body h3 { font-size: 13px; font-weight: 700; margin: 20px 0 8px; }
+  dl { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 7px 12px; margin: 0; font-size: 13px; }
+  dt { color: var(--ink-2); }
   dd { margin: 0; overflow-wrap: anywhere; }
-  dd code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .signals { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
-  .signals li { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; }
-  .signals .sig-head { display: flex; gap: 8px; align-items: center; margin-bottom: 2px; flex-wrap: wrap; }
-  .signals code { font-size: 12px; color: var(--muted); }
-  .removed { margin-top: 6px; font-size: 12.5px; background: var(--subtle); border-left: 3px solid var(--line-strong);
-             padding: 6px 8px; overflow-wrap: anywhere; }
-  .removed q { quotes: "“" "”"; }
-  .section-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase;
-                   letter-spacing: 0.05em; margin: 0 0 6px; }
-  details { border-top: 1px solid var(--line); padding-top: 10px; }
-  summary { cursor: pointer; font-size: 13px; color: var(--muted); }
-  pre { background: var(--subtle); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 12px;
-        white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
-  .mini td { font-size: 13px; padding: 6px 12px; }
-  .bar { height: 6px; background: var(--subtle); border-radius: 3px; overflow: hidden; min-width: 60px; }
-  .bar span { display: block; height: 100%; background: var(--line-strong); }
+  .linkish { border: 0; background: none; padding: 0; color: var(--ink); text-decoration: underline;
+             text-decoration-color: var(--line-strong); text-underline-offset: 3px; font-size: inherit; }
+  .linkish:hover { text-decoration-color: var(--ink); }
+  .signals { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .signals li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  .signals .sh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+  .signals .sh strong { font-size: 13px; }
+  .signals .sh .mono { color: var(--ink-3); margin-left: auto; }
+  .removed { margin-top: 8px; padding: 8px 10px; background: var(--hover); border-radius: 6px; font-size: 12.5px;
+             overflow-wrap: anywhere; }
+  .removed q { quotes: "\201C" "\201D"; }
+  .chain { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 0 10px; font-size: 12.5px; }
+  .chain .node { display: flex; flex-direction: column; align-items: center; }
+  .chain .node i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink-3); background: var(--paper);
+                   margin-top: 4px; }
+  .chain .node.cur i { border-color: var(--ink); background: var(--ink); }
+  .chain .node b { flex: 1; width: 2px; background: var(--line-strong); min-height: 18px; }
+  .chain .txt { padding-bottom: 10px; min-width: 0; }
+  .chain .txt .mono { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  details { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 12px; }
+  summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+  pre { background: var(--hover); border-radius: 6px; padding: 12px; font: 11.5px/1.5 var(--mono); white-space: pre-wrap;
+        overflow-wrap: anywhere; max-height: 360px; overflow: auto; margin: 10px 0 0; }
+  .scrim { display: none; }
 
-  @media (max-width: 1100px) {
-    .grid { grid-template-columns: minmax(0, 1fr); }
-    .side { position: static; }
+  /* ================= responsive ================= */
+  @media (max-width: 1360px) {
+    :root { --rail: 260px; }
+    .app { grid-template-columns: var(--rail) minmax(0, 1fr); }
+    .inspector { position: fixed; right: 0; top: 0; bottom: 0; width: min(var(--inspector), 100vw); z-index: 20;
+                 transform: translateX(100%); transition: transform 0.18s ease-out; box-shadow: -8px 0 24px rgba(23, 33, 43, 0.08); }
+    body.open .inspector { transform: none; }
+    .ins-head .close { display: inline-flex; }
+    body.open .scrim { display: block; position: fixed; inset: 0; background: rgba(23, 33, 43, 0.18); z-index: 15; }
   }
-  @media (max-width: 760px) {
-    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .stat:first-child { grid-column: 1 / -1; }
+  @media (max-width: 900px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .rail { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    .rail-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .main { height: auto; }
+    .feed-wrap { overflow: visible; }
+    .c-time, .feed td:nth-child(2) { display: none; }
+    .c-tool { width: 150px; }
   }
-  @media (max-width: 640px) {
-    .top, .wrap { padding-left: 14px; padding-right: 14px; }
-    .source { display: none; }
-    .feed .c-time, .feed td:nth-child(2) { display: none; }
+  @media (max-width: 620px) {
+    .bar, .trace { padding-left: 14px; padding-right: 14px; }
+    .feed th:first-child, .feed td:first-child { padding-left: 14px; }
+    .search { width: 100%; } .tools { width: 100%; margin-left: 0; }
+    .c-seq { width: 56px; } .c-reason, .feed td:nth-child(6) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .feed tr.fresh td { animation: none; }
+    .inspector { transition: none; }
   }
 </style>
 </head>
 <body>
-<header class="top">
-  <div class="brand">Kryptonite<small>Security Operations</small></div>
-  <div class="source" id="source">Audit trail</div>
-  <div class="integrity" id="integrity" role="status" aria-live="polite"><span class="dot"></span><span>Checking chain…</span></div>
-</header>
+<div class="app">
+  <aside class="rail" aria-label="Filters and integrity">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+        <path d="M15 2.5 25 9v12l-10 6.5L5 21V9z" fill="none" stroke="#17212b" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M15 2.5v25M5 9l10 6 10-6" fill="none" stroke="#17212b" stroke-width="1.4" stroke-linejoin="round"/>
+      </svg>
+      <div><b>Kryptonite</b><span>Security operations</span></div>
+    </div>
 
-<div class="wrap">
-  <section class="stats" id="stats" aria-label="Decision totals"></section>
-
-  <div class="grid">
-    <section class="card" aria-label="Live feed">
-      <div class="card-head">
-        <h2>Tool calls</h2>
-        <span class="hint" id="updated">waiting for records</span>
-        <div class="controls">
-          <div class="seg" id="filter" role="group" aria-label="Filter by decision"></div>
-          <input class="search" id="search" type="search" placeholder="Filter agent, tool, reason" aria-label="Search">
-          <button class="btn" id="pause" aria-pressed="false">Pause</button>
-        </div>
-      </div>
-      <div class="scroll">
-        <table class="feed">
-          <thead><tr>
-            <th class="c-seq">Seq</th><th class="c-time">Time</th><th class="c-agent">Agent</th>
-            <th class="c-dec">Decision</th><th class="c-tool">Tool</th><th>Reason</th>
-          </tr></thead>
-          <tbody id="feed"></tbody>
-        </table>
-      </div>
+    <section class="integrity" id="integrity" role="status" aria-live="polite">
+      <div class="state" id="int-state">Checking the signed chain</div>
+      <p id="int-text">Every record is re-verified against the public key every 5 seconds.</p>
+      <div class="src" id="int-src" title="">audit log</div>
     </section>
 
-    <aside class="side">
-      <section class="card" aria-label="Selected record">
-        <div class="card-head"><h2>Record</h2></div>
-        <div class="detail" id="detail"><p class="empty">Select a call to see why it was decided: signals, policy,
-          remediation and its integrity fields.</p></div>
+    <div class="rail-groups">
+      <section class="group" aria-labelledby="g-dec">
+        <h2 id="g-dec">Decisions <small id="runs"></small></h2>
+        <div class="prop" id="prop" aria-hidden="true"></div>
+        <ul class="nav" id="nav-dec"></ul>
       </section>
-      <section class="card" aria-label="Decisions by agent">
-        <div class="card-head"><h2>By agent</h2></div>
-        <table class="mini" id="agents"></table>
+      <section class="group" aria-labelledby="g-agents">
+        <h2 id="g-agents">Agents</h2>
+        <ul class="nav" id="nav-agents"></ul>
       </section>
-      <section class="card" aria-label="Most frequent signals">
-        <div class="card-head"><h2>Signals raised</h2><span class="hint">non-ALLOW</span></div>
-        <table class="mini" id="signals"></table>
+      <section class="group" aria-labelledby="g-sig">
+        <h2 id="g-sig">Signals raised <small>not allowed</small></h2>
+        <ul class="nav" id="nav-sig"></ul>
       </section>
-    </aside>
-  </div>
+    </div>
+    <div class="rail-foot" id="foot">Read-only view of the audit log. It never contacts the broker or the tools.</div>
+  </aside>
+
+  <main class="main">
+    <div class="bar">
+      <h1>Tool calls</h1>
+      <div class="chips" id="chips"></div>
+      <div class="tools">
+        <input class="search" id="search" type="search" placeholder="Search agent, tool, reason or run" aria-label="Search calls">
+        <button class="btn" id="pause" aria-pressed="false"><span class="live"></span><span>Pause updates</span></button>
+      </div>
+    </div>
+
+    <section class="trace" aria-labelledby="trace-title">
+      <div class="trace-head">
+        <h2 id="trace-title">Decision trace</h2>
+        <p id="trace-cap">Each mark is one call, oldest on the left, grouped by run. Stricter decisions stand taller.</p>
+      </div>
+      <div class="trace-wrap" id="trace-wrap">
+        <svg id="trace" role="img" aria-label="Decision trace"></svg>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <div class="feed-wrap" id="feed-wrap">
+      <table class="feed">
+        <thead><tr>
+          <th class="c-seq">Seq</th><th class="c-time">Time (UTC)</th><th class="c-agent">Agent</th>
+          <th class="c-dec">Decision</th><th class="c-tool">Tool</th><th class="c-reason">Reason</th>
+        </tr></thead>
+        <tbody id="feed"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <aside class="inspector" id="inspector" aria-label="Selected call">
+    <div class="ins-head">
+      <h2>Selected call</h2>
+      <button class="btn close" id="close">Close</button>
+    </div>
+    <div class="ins-body" id="detail"></div>
+  </aside>
 </div>
+<div class="scrim" id="scrim"></div>
 
 <script>
 const D = ["ALLOW", "MONITOR", "STEP_UP", "BLOCK"];
+const LABEL = { ALLOW: "Allowed", MONITOR: "Monitored", STEP_UP: "Step-up", BLOCK: "Blocked" };
+const HEIGHT = { ALLOW: 0.34, MONITOR: 0.55, STEP_UP: 0.78, BLOCK: 1 };
+const ICON = {
+  ALLOW: '<path d="M2.6 6.6 5 9 9.6 3.6"/>',
+  MONITOR: '<circle cx="6" cy="6" r="4.2"/><circle cx="6" cy="6" r="1.3" fill="currentColor" stroke="none"/>',
+  STEP_UP: '<path d="M6 10V2.4M2.8 5.4 6 2.2l3.2 3.2"/>',
+  BLOCK: '<circle cx="6" cy="6" r="4.4"/><path d="M2.9 9.1 9.1 2.9"/>',
+};
 // Offline snapshot: `kryptonite dashboard --snapshot` embeds the data instead of serving the API.
 const SNAP = window.__KRYPTONITE_SNAPSHOT__ || null;
 async function api(path) {
@@ -201,44 +339,164 @@ async function api(path) {
   }
   return path.startsWith("/api/summary") ? SNAP.summary : SNAP.verify;
 }
-const LABEL = { ALLOW: "Allowed", MONITOR: "Monitored", STEP_UP: "Step-up", BLOCK: "Blocked" };
-let last = -1, rows = [], filter = "ALL", query = "", paused = false, selected = null;
+
+let last = -1, rows = [], summary = null, paused = false, selected = null, loaded = false;
+const F = { decision: null, agent: null, signal: null, run: null, query: "" };
+const fresh = new Set();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const tag = (d) => `<span class="tag ${esc(d)}">${esc(LABEL[d] || d)}</span>`;
+const icon = (d, size = 12) => `<svg class="ic-${esc(d)}" width="${size}" height="${size}" viewBox="0 0 12 12" fill="none"
+  stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[d] || ""}</svg>`;
+const tag = (d) => `<span class="tag ${esc(d)}">${icon(d)}${esc(LABEL[d] || d)}</span>`;
+const pretty = (id) => { const s = String(id || "").replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
+const isCall = (r) => (r.record_type || "tool_call") === "tool_call";
 
-function buildFilter() {
-  const opts = ["ALL", ...D];
-  $("filter").innerHTML = opts.map((o) =>
-    `<button data-f="${o}" aria-pressed="${o === filter}">${o === "ALL" ? "All" : LABEL[o]}</button>`).join("");
-  $("filter").querySelectorAll("button").forEach((b) => b.onclick = () => { filter = b.dataset.f; buildFilter(); renderFeed(); });
+/* ---------------- filtering ---------------- */
+function matches(r) {
+  if (F.decision && r.decision !== F.decision) return false;
+  if (F.agent && r.agent !== F.agent) return false;
+  if (F.run && r.run_id !== F.run) return false;
+  if (F.signal && !(r.signals || []).some((s) => s.id === F.signal && s.decision !== "ALLOW")) return false;
+  if (F.query && !`${r.agent} ${r.tool} ${r.reason} ${r.run_id}`.toLowerCase().includes(F.query)) return false;
+  return true;
 }
-$("search").oninput = (e) => { query = e.target.value.trim().toLowerCase(); renderFeed(); };
-$("pause").onclick = (e) => { paused = !paused; e.target.textContent = paused ? "Resume" : "Pause";
-                              e.target.setAttribute("aria-pressed", paused); };
+const anyFilter = () => !!(F.decision || F.agent || F.signal || F.run || F.query);
+function setFilter(key, value) { F[key] = F[key] === value ? null : value; renderAll(); }
 
-function visible() {
-  return rows.filter((r) => (filter === "ALL" || r.decision === filter) &&
-    (!query || `${r.agent} ${r.tool} ${r.reason} ${r.run_id}`.toLowerCase().includes(query)));
+function renderChips() {
+  const chips = [];
+  if (F.decision) chips.push(["decision", `Decision: ${LABEL[F.decision]}`]);
+  if (F.agent) chips.push(["agent", `Agent: ${F.agent}`]);
+  if (F.signal) chips.push(["signal", `Signal: ${pretty(F.signal)}`]);
+  if (F.run) chips.push(["run", `Run ${F.run.slice(0, 8)}`]);
+  $("chips").innerHTML = chips.map(([k, t]) => `<span class="chip">${esc(t)}<button data-k="${k}" aria-label="Remove filter ${esc(t)}">
+    <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.6"><path d="M2 2l6 6M8 2 2 8"/></svg></button></span>`).join("");
+  $("chips").querySelectorAll("button").forEach((b) => b.onclick = () => { F[b.dataset.k] = null; renderAll(); });
 }
 
+/* ---------------- rail ---------------- */
+function renderRail() {
+  if (!summary) return;
+  const s = summary, total = D.reduce((a, d) => a + (s.by_decision[d] || 0), 0);
+  const pct = (n) => total ? `${(100 * n / total).toFixed(1)}%` : "";
+  $("runs").textContent = `${total} calls in ${s.runs} runs`;
+  $("prop").innerHTML = D.filter((d) => s.by_decision[d]).map((d) =>
+    `<i class="bg-${d}" style="flex:${s.by_decision[d]}" title="${LABEL[d]} ${s.by_decision[d]}"></i>`).join("");
+  $("nav-dec").innerHTML = `<li><button data-d="" aria-pressed="${!F.decision}"><span></span><span class="name">All calls</span>
+      <span class="count">${total}</span></button></li>` +
+    D.map((d) => `<li><button data-d="${d}" aria-pressed="${F.decision === d}">${icon(d, 14)}<span class="name">${LABEL[d]}</span>
+      <span class="count">${s.by_decision[d] || 0}<em>${pct(s.by_decision[d] || 0)}</em></span></button></li>`).join("");
+  $("nav-dec").querySelectorAll("button").forEach((b) => b.onclick = () => {
+    F.decision = b.dataset.d && F.decision !== b.dataset.d ? b.dataset.d : null; renderAll(); });
+
+  const agents = Object.entries(s.by_agent).sort((a, b) => sum(b[1]) - sum(a[1]));
+  $("nav-agents").innerHTML = agents.map(([a, c]) => `<li><button class="agentbtn" data-a="${esc(a)}" aria-pressed="${F.agent === a}">
+      <span class="name">${esc(a)}</span><span class="count">${sum(c)}</span>
+      <span class="sub prop thin">${D.filter((d) => c[d]).map((d) => `<i class="bg-${d}" style="flex:${c[d]}"></i>`).join("")}</span>
+    </button></li>`).join("") || `<li class="muted" style="padding:6px 8px">No calls yet.</li>`;
+  $("nav-agents").querySelectorAll("button").forEach((b) => b.onclick = () => setFilter("agent", b.dataset.a));
+
+  const top = s.top_signals, max = top.length ? top[0][1] : 1;
+  $("nav-sig").innerHTML = top.map(([k, v]) => `<li><button class="agentbtn" data-s="${esc(k)}" aria-pressed="${F.signal === k}">
+      <span class="name">${esc(pretty(k))}</span><span class="count">${v}</span>
+      <span class="sub meter"><i style="width:${(100 * v / max).toFixed(0)}%"></i></span></button></li>`).join("")
+    || `<li class="muted" style="padding:6px 8px">None yet.</li>`;
+  $("nav-sig").querySelectorAll("button").forEach((b) => b.onclick = () => setFilter("signal", b.dataset.s));
+}
+const sum = (c) => D.reduce((a, d) => a + (c[d] || 0), 0);
+
+/* ---------------- trace ---------------- */
+function renderTrace() {
+  const svg = $("trace"), W = svg.clientWidth || 800, H = 76, top = 6, base = H - 14;
+  const calls = rows.filter(isCall);
+  const GAP = 7;
+  // columns: one per call, an extra gap where the run changes
+  let unit = calls.length ? (W - GAP * runBreaks(calls)) / calls.length : 0;
+  let shown = calls;
+  if (unit < 3) {  // too many to draw: keep the latest that fit
+    const fit = Math.floor(W / 4.5);
+    shown = calls.slice(-fit);
+    unit = (W - GAP * runBreaks(shown)) / shown.length;
+  }
+  const w = Math.max(1.5, Math.min(14, unit - Math.max(1, unit * 0.28)));
+  let x = 0, prev = null, out = [`<line class="base" x1="0" x2="${W}" y1="${base + 0.5}" y2="${base + 0.5}"/>`];
+  const filtering = anyFilter();
+  for (const r of shown) {
+    if (prev !== null && r.run_id !== prev) x += GAP;
+    prev = r.run_id;
+    const h = Math.max(4, (base - top) * (HEIGHT[r.decision] || 0.5));
+    const cls = ["t", "bg-" + r.decision];
+    if (filtering && !matches(r)) cls.push("dim");
+    if (r.seq === selected) cls.push("sel");
+    out.push(`<rect class="${cls.join(" ")}" data-seq="${r.seq}" x="${(x + (unit - w) / 2).toFixed(1)}" y="${(base - h).toFixed(1)}"
+      width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="var(--${{ ALLOW: "allow", MONITOR: "monitor", STEP_UP: "step", BLOCK: "block" }[r.decision] || "ink-3"})"/>`);
+    x += unit;
+  }
+  if (!calls.length) out.push(`<text class="runlab" x="0" y="${base - 8}">Waiting for the first tool call.</text>`);
+  else out.push(`<text class="runlab" x="0" y="${H - 1}">seq ${shown[0].seq}</text>`,
+                `<text class="runlab" x="${W}" y="${H - 1}" text-anchor="end">seq ${shown[shown.length - 1].seq}</text>`);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = out.join("");
+  svg.setAttribute("aria-label", `Decision trace of ${shown.length} calls; the table below lists the same calls.`);
+  $("trace-cap").textContent = shown.length < calls.length
+    ? `Latest ${shown.length} of ${calls.length} calls, oldest on the left, grouped by run. Stricter decisions stand taller.`
+    : "Each mark is one call, oldest on the left, grouped by run. Stricter decisions stand taller.";
+}
+function runBreaks(list) { let n = 0; for (let i = 1; i < list.length; i++) if (list[i].run_id !== list[i - 1].run_id) n++; return n; }
+
+$("trace").addEventListener("mousemove", (e) => {
+  const t = e.target.closest && e.target.closest("rect.t");
+  const tip = $("tip");
+  if (!t) { tip.hidden = true; return; }
+  const r = rows.find((x) => x.seq === Number(t.dataset.seq));
+  if (!r) return;
+  tip.innerHTML = `${tag(r.decision)}<b>${esc(r.agent)} called ${esc(r.tool)}</b>
+    <span class="muted mono">seq ${esc(r.seq)}, ${esc((r.ts || "").slice(11, 19))} UTC</span>`;
+  tip.hidden = false;
+  const wrap = $("trace-wrap").getBoundingClientRect();
+  let left = e.clientX - wrap.left + 12;
+  if (left + 300 > wrap.width) left = Math.max(0, e.clientX - wrap.left - 300);
+  tip.style.left = left + "px"; tip.style.top = (e.clientY - wrap.top + 14) + "px";
+});
+$("trace").addEventListener("mouseleave", () => { $("tip").hidden = true; });
+$("trace").addEventListener("click", (e) => {
+  const t = e.target.closest && e.target.closest("rect.t");
+  if (t) select(Number(t.dataset.seq), true);
+});
+
+function renderLegend() {
+  $("legend").innerHTML = D.map((d) => `<span><i class="bg-${d}" style="height:${Math.round(4 + 14 * HEIGHT[d])}px"></i>${LABEL[d]}</span>`).join("");
+}
+
+/* ---------------- feed ---------------- */
 function renderFeed() {
-  const v = visible().slice(-300).reverse();
+  const v = rows.filter(matches).slice(-400).reverse();
   $("feed").innerHTML = v.length ? v.map((r) => `
-    <tr data-seq="${Number(r.seq)}" tabindex="0" class="${r.seq === selected ? "sel" : ""}">
-      <td>${esc(r.seq)}</td>
-      <td class="muted">${esc((r.ts || "").slice(11, 19))}</td>
-      <td title="${esc(r.agent)}">${esc(r.agent)}</td>
+    <tr data-seq="${Number(r.seq)}" tabindex="0" class="${r.seq === selected ? "sel" : ""} ${fresh.has(r.seq) ? "fresh" : ""}">
+      <td class="mono">${esc(r.seq)}</td>
+      <td class="mono muted">${esc((r.ts || "").slice(11, 19))}</td>
+      <td class="agent" title="${esc(r.agent)}">${esc(r.agent)}</td>
       <td>${tag(r.decision)}</td>
       <td title="${esc(r.tool)}">${esc(r.tool)}</td>
-      <td title="${esc(r.reason)}">${esc(r.reason)}</td>
-    </tr>`).join("") : `<tr><td colspan="6" class="muted">No calls match.</td></tr>`;
-  $("feed").querySelectorAll("tr[data-seq]").forEach((tr) => {
-    tr.onclick = () => select(+tr.dataset.seq);
-    tr.onkeydown = (e) => { if (e.key === "Enter") select(+tr.dataset.seq); };
-  });
+      <td class="reason" title="${esc(r.reason)}">${esc(r.reason)}</td>
+    </tr>`).join("") : `<tr class="empty"><td colspan="6">${rows.length
+      ? "No calls match these filters. Remove a filter above or clear the search."
+      : "No tool calls yet. Calls appear here as soon as an agent uses a tool through the broker."}</td></tr>`;
+  fresh.clear();
 }
+$("feed").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-seq]"); if (tr) select(+tr.dataset.seq); });
+$("feed").addEventListener("keydown", (e) => {
+  const tr = e.target.closest("tr[data-seq]");
+  if (!tr) return;
+  if (e.key === "Enter") select(+tr.dataset.seq);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const n = e.key === "ArrowDown" ? tr.nextElementSibling : tr.previousElementSibling;
+    if (n && n.dataset.seq) { n.focus(); select(+n.dataset.seq, false, true); }
+  }
+});
 
+/* ---------------- inspector ---------------- */
 const LONG_TEXT = new Set(["body", "message", "content", "note", "value", "text"]);
 function redacted(rec) {
   // Message bodies can carry personal or classified text: show only their start on screen.
@@ -250,57 +508,75 @@ function redacted(rec) {
   }
   return copy;
 }
-
-function select(seq) {
+function emptyInspector() {
+  $("detail").innerHTML = `<div class="ins-empty">
+    <svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8a949e" stroke-width="1.6" aria-hidden="true">
+      <rect x="5" y="7" width="26" height="22" rx="3"/><path d="M5 13h26M10 19h10M10 23h14"/></svg>
+    Select a call in the table or the trace to see why the broker decided it: the signals that fired, the policy
+    rules, what was removed from tool output, and the call's place in the signed chain.</div>`;
+}
+function select(seq, scroll = false, keepFocus = false) {
   selected = seq;
   const found = rows.find((x) => x.seq === seq);
   if (!found) return;
   const r = redacted(found);
-  renderFeed();
+  document.body.classList.add("open");
+  renderFeed(); renderTrace();
+  if (scroll || keepFocus) {
+    const tr = $("feed").querySelector(`tr[data-seq="${seq}"]`);
+    if (tr) { tr.scrollIntoView({ block: "nearest" }); if (keepFocus) tr.focus(); }
+  }
   const sig = (r.signals || []).map((s) => `
-    <li><div class="sig-head">${tag(s.decision)}<strong>${esc(s.id)}</strong><code>${esc(s.policy_id)}</code></div>
+    <li><div class="sh">${tag(s.decision)}<strong>${esc(pretty(s.id))}</strong><span class="mono">${esc(s.policy_id)}</span></div>
     <div>${esc(s.detail)}</div>
     ${(s.findings || []).filter((f) => f.removed_text).map((f) => `<div class="removed"><span class="muted">Removed from
       ${esc(f.path)}:</span> <q>${esc(f.removed_text)}</q></div>`).join("")}</li>`).join("");
-  const flag = (v) => v === true ? "yes" : v === false ? "no" : "—";
+  const flag = (v) => v === true ? "Yes" : v === false ? "No" : "Not recorded";
+  const runBtn = r.run_id ? `<button class="linkish mono" id="run-filter" title="Show only this run">${esc(r.run_id.slice(0, 16))}</button>` : "None (identity check)";
+  const args = Object.entries(r.args || {});
   $("detail").innerHTML = `
-    <h3>${esc(r.agent)} → ${esc(r.tool)}</h3>
-    <div>${tag(r.decision)} <span class="muted">seq ${esc(r.seq)} · ${esc(r.ts)}</span></div>
-    <p class="reason">${esc(r.reason)}</p>
+    <p class="call">${esc(r.agent)} <span>called</span> ${esc(r.tool)}</p>
+    <div class="verdict ${esc(r.decision)}">${tag(r.decision)}
+      <p>${esc(r.reason)}</p>
+      ${r.remediation ? `<p class="fix">${esc(r.remediation)}</p>` : ""}
+    </div>
+    ${sig ? `<h3>Why</h3><ul class="signals">${sig}</ul>` : ""}
+    <h3>The call</h3>
     <dl>
-      <dt>Resource</dt><dd>${esc(r.resource || "—")}${r.classification ? ` (${esc(r.classification)})` : ""}</dd>
-      <dt>Action</dt><dd>${esc(r.action || "—")}</dd>
-      <dt>Executed</dt><dd>${flag(r.executed)}${r.approved != null ? ` · approver: ${flag(r.approved)}` : ""}</dd>
-      <dt>Risk / trust</dt><dd>${esc(r.risk_score ?? "—")} / ${esc(r.trust_score ?? "—")}</dd>
-      <dt>Policy</dt><dd>${esc((r.policy_ids || []).join(", ") || "—")}<br><span class="muted">${esc(r.policy_version || "")}</span></dd>
-      <dt>Run</dt><dd><code>${esc(r.run_id || "—")}</code></dd>
-      ${r.remediation ? `<dt>Remediation</dt><dd>${esc(r.remediation)}</dd>` : ""}
+      <dt>Resource</dt><dd>${esc(r.resource || "None")}${r.classification ? ` <span class="muted">(${esc(r.classification)})</span>` : ""}</dd>
+      <dt>Action</dt><dd>${esc(r.action || "Not recorded")}</dd>
+      ${args.length ? `<dt>Arguments</dt><dd>${args.map(([k, v]) => `<span class="muted">${esc(k)}</span> ${esc(typeof v === "string" ? v : JSON.stringify(v))}`).join("<br>")}</dd>` : ""}
+      <dt>Executed</dt><dd>${flag(r.executed)}${r.approved != null ? `, approver said ${r.approved ? "yes" : "no"}` : ""}</dd>
+      <dt>Risk, trust</dt><dd>${esc(r.risk_score ?? "Not recorded")}, ${esc(r.trust_score ?? "Not recorded")}</dd>
+      <dt>Policy rules</dt><dd class="mono">${esc((r.policy_ids || []).join(", ") || "None")}</dd>
+      <dt>Policy version</dt><dd class="mono">${esc(r.policy_version || "Not recorded")}</dd>
+      <dt>Run</dt><dd>${runBtn}</dd>
+      <dt>Time</dt><dd class="mono">${esc(r.ts || "")}</dd>
     </dl>
-    ${sig ? `<p class="section-label">Signals</p><ul class="signals">${sig}</ul>` : ""}
-    <dl>
-      <dt>Hash</dt><dd><code>${esc((r.hash || "").slice(0, 24))}…</code></dd>
-      <dt>Previous</dt><dd><code>${esc((r.prev_hash || "").slice(0, 24))}…</code></dd>
-      <dt>Signed by</dt><dd><code>${esc(r.kid || "—")}</code></dd>
-    </dl>
+    <h3>Signed record</h3>
+    <div class="chain">
+      <div class="node"><i></i><b></b></div>
+      <div class="txt"><span class="muted">Previous record</span><span class="mono">${esc(r.prev_hash || "none")}</span></div>
+      <div class="node cur"><i></i></div>
+      <div class="txt"><span class="muted">This record, seq ${esc(r.seq)}, signed with key ${esc(r.kid || "unknown")}</span>
+        <span class="mono">${esc(r.hash || "")}</span></div>
+    </div>
     <details><summary>Raw record</summary><pre>${esc(JSON.stringify(r, null, 2))}</pre></details>`;
+  const rb = $("run-filter");
+  if (rb) rb.onclick = () => { F.run = r.run_id; renderAll(); };
 }
+function closeInspector() { document.body.classList.remove("open"); }
+$("close").onclick = closeInspector; $("scrim").onclick = closeInspector;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeInspector(); });
 
-function renderSummary(s) {
-  const total = D.reduce((a, d) => a + (s.by_decision[d] || 0), 0);
-  const pct = (n) => total ? `${(100 * n / total).toFixed(1)}%` : "—";
-  $("stats").innerHTML =
-    `<div class="stat"><div class="label">Tool calls</div><div class="value">${total}</div><div class="share">${s.runs} runs</div></div>` +
-    D.map((d) => `<div class="stat"><div class="label"><span class="key ${d}"></span>${LABEL[d]}</div>
-      <div class="value">${s.by_decision[d] || 0}</div><div class="share">${pct(s.by_decision[d] || 0)}</div></div>`).join("");
-  const agents = Object.entries(s.by_agent);
-  $("agents").innerHTML = `<thead><tr><th>Agent</th>${D.map((d) => `<th class="num" title="${LABEL[d]}">${LABEL[d]}</th>`).join("")}</tr></thead>
-    <tbody>${agents.map(([a, c]) => `<tr><td>${esc(a)}</td>${D.map((d) => `<td class="num">${c[d] || 0}</td>`).join("")}</tr>`).join("")
-    || `<tr><td colspan="5" class="muted">No calls yet.</td></tr>`}</tbody>`;
-  const top = s.top_signals, max = top.length ? top[0][1] : 1;
-  $("signals").innerHTML = `<tbody>${top.map(([k, v]) => `<tr><td>${esc(k)}</td>
-    <td style="width:35%"><div class="bar"><span style="width:${(100 * v / max).toFixed(0)}%"></span></div></td>
-    <td class="num" style="width:56px">${v}</td></tr>`).join("") || `<tr><td class="muted">None yet.</td></tr>`}</tbody>`;
-}
+/* ---------------- loop ---------------- */
+$("search").oninput = (e) => { F.query = e.target.value.trim().toLowerCase(); renderFeed(); renderTrace(); renderChips(); };
+$("pause").onclick = () => {
+  paused = !paused;
+  $("pause").setAttribute("aria-pressed", paused);
+  $("pause").lastElementChild.textContent = paused ? "Resume updates" : "Pause updates";
+};
+function renderAll() { renderChips(); renderRail(); renderFeed(); renderTrace(); }
 
 async function tick() {
   if (paused) return;
@@ -309,34 +585,44 @@ async function tick() {
     for (const r of recs) {
       if (typeof r.seq !== "number") continue;
       last = Math.max(last, r.seq);
-      if ((r.record_type || "tool_call") === "tool_call" || r.record_type === "system") rows.push(r);
+      if (isCall(r) || r.record_type === "system") { rows.push(r); if (loaded) fresh.add(r.seq); }
     }
     if (rows.length > 5000) rows = rows.slice(-4000);
-    renderSummary(await api("/api/summary"));
-    if (recs.length) renderFeed();
-    $("updated").textContent = SNAP ? `snapshot of ${SNAP.generated}` : `updated ${new Date().toLocaleTimeString()}`;
-    if (SNAP) { $("pause").hidden = true; }
-  } catch (e) { $("updated").textContent = "connection lost, retrying"; }
+    summary = await api("/api/summary");
+    renderRail();
+    if (recs.length || !loaded) { renderFeed(); renderTrace(); }
+    loaded = true;
+    $("foot").textContent = SNAP ? `Offline snapshot made ${SNAP.generated}.`
+      : `Following the log. Last checked ${new Date().toLocaleTimeString()}.`;
+    if (SNAP) $("pause").hidden = true;
+  } catch (e) { $("foot").textContent = "Lost contact with the dashboard server. Retrying every second."; }
 }
 
 async function integrity() {
   try {
     const v = await api("/api/verify");
-    const el = $("integrity");
     // Fail closed: anything other than a known good state is shown as tampering.
-    const STATES = { ok: ["ok", "Chain verified"], warn: ["warn", "Chain verified · checkpoint missing"],
-                     no_log: ["", "No log yet"] };
-    const [cls, label] = STATES[v.state] || ["bad", "Tampering detected"];
-    el.className = "integrity " + cls;
-    el.innerHTML = `<span class="dot"></span><span>${label}</span>`;
-    el.title = v.text;
-    $("source").textContent = v.source || "Audit trail";
+    const STATES = {
+      ok: ["ok", "ALLOW", "Signed chain verified", "Every record's hash and signature checks out against the public key."],
+      warn: ["warn", "MONITOR", "Chain verified, checkpoint missing", "Records verify, but the end-of-log checkpoint is absent."],
+      no_log: ["", "MONITOR", "No log yet", "The broker has not written an audit record yet."],
+    };
+    const [cls, ic, label, text] = STATES[v.state] || ["bad", "BLOCK", "Tampering detected",
+      "A record was changed, removed or forged. Investigate before trusting this log."];
+    $("integrity").className = "integrity " + cls;
+    $("int-state").innerHTML = `${icon(ic, 16)}<span>${label}</span>`;
+    $("int-text").textContent = text;
+    $("int-text").title = v.text || "";
+    const src = String(v.source || "audit log");
+    $("int-src").textContent = src.split("/").slice(-3).join("/");
+    $("int-src").title = src;
   } catch (e) { /* keep last state */ }
 }
 
-buildFilter(); renderFeed(); integrity();
+renderLegend(); emptyInspector(); integrity();
+window.addEventListener("resize", () => renderTrace());
 const linked = Number(new URLSearchParams(location.search).get("seq"));
-tick().then(() => { if (Number.isInteger(linked) && linked >= 0) select(linked); });
+tick().then(() => { if (new URLSearchParams(location.search).has("seq") && Number.isInteger(linked) && linked >= 0) select(linked, true); });
 setInterval(tick, 1000); setInterval(integrity, 5000);
 </script>
 </body>

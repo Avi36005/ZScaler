@@ -111,7 +111,7 @@ def make_handler(tail: LogTail):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; "
-                                 "script-src 'unsafe-inline'")
+                                 "script-src 'unsafe-inline'; font-src data:; img-src data:")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -152,4 +152,20 @@ def serve(log: Path, host: str = "127.0.0.1", port: int = 8300) -> None:
     server.serve_forever()
 
 
-PAGE = (Path(__file__).with_name("dashboard.html")).read_text(encoding="utf-8")
+def _page() -> str:
+    """The page with its typefaces embedded (Atkinson Hyperlegible Next and Mono, SIL OFL 1.1, see fonts/OFL.txt),
+    so the live view and the offline snapshot render the same with no network access."""
+    import base64
+
+    here = Path(__file__).parent
+    faces = []
+    for family, name in (("Atkinson Next", "atkinson-hyperlegible-next"), ("Atkinson Mono", "atkinson-hyperlegible-mono")):
+        font = here / "fonts" / f"{name}.woff2"
+        if font.exists():
+            b64 = base64.b64encode(font.read_bytes()).decode()
+            faces.append(f"@font-face {{ font-family: '{family}'; font-weight: 200 800; font-display: swap; "
+                         f"src: url(data:font/woff2;base64,{b64}) format('woff2'); }}")
+    return (here / "dashboard.html").read_text(encoding="utf-8").replace("/*FONTS*/", "\n  ".join(faces), 1)
+
+
+PAGE = _page()
