@@ -277,8 +277,10 @@ def make_handler(holder: Holder):
                 self.end_headers()
                 self.wfile.write(body)
             elif url.path == "/api/summary":
-                self._json({**tail.summary(), "source": str(tail.path), "run": tail.path.parent.parent.name
-                            if tail.path.name == "audit.jsonl" else ""})
+                follows_run = holder.fixed is None and tail.path.name == "audit.jsonl"
+                self._json({**tail.summary(), "source": str(tail.path),
+                            "run": run_name(tail.path.parent.parent.name) if follows_run else "",
+                            "run_started": tail.path.parent.name if follows_run else ""})
             elif url.path == "/api/results":
                 self._json(holder.results.collect() if holder.results else {"groups": []})
             elif url.path == "/api/records":

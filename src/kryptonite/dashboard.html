@@ -8,17 +8,16 @@
   /*FONTS*/
   :root {
     --paper: #ffffff;
-    --soft: #f5f7f8;
-    --selected: #eef2f6;
-    --line: #e3e7ea;
-    --line-strong: #cdd4da;
+    --soft: #f6f7f8;
+    --selected: #eef1f5;
+    --rule: #e2e6e9;
+    --rule-strong: #c9d0d6;
     --ink: #16202a;
-    --ink-2: #4f5b67;
-    --ink-3: #85909b;
-    --allow: #1f8a4c;   --allow-tint: #e9f5ee;
-    --monitor: #2f6fd6; --monitor-tint: #eaf0fb;
-    --step: #b87500;    --step-tint: #fcf3e2;
-    --block: #c8312a;   --block-tint: #fbeae9;
+    --ink-2: #4c5864;
+    --ink-3: #86909a;
+    --good: #1c7a44;
+    --bad: #b82c25;
+    --allow: #1f8a4c; --monitor: #2f6fd6; --step: #b87500; --block: #c8312a;
     --sans: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
@@ -28,146 +27,154 @@
   body { font: 16px/1.55 var(--sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
   button, input { font: inherit; color: inherit; }
   button { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
-  .mono { font-family: var(--mono); font-size: 13px; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
   .muted { color: var(--ink-2); }
+  .faint { color: var(--ink-3); }
+  .bad { color: var(--bad); font-weight: 600; }
+  .good { color: var(--good); font-weight: 600; }
 
-  /* ---------------- frame: sidebar | page ---------------- */
-  .app { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
-  .side { border-right: 1px solid var(--line); padding: 22px 16px; display: flex; flex-direction: column; gap: 22px;
+  /* ---------------- frame ---------------- */
+  .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+  .side { border-right: 1px solid var(--rule); padding: 26px 20px; display: flex; flex-direction: column;
           position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-  .page { min-width: 0; padding: 32px 40px 56px; }
-  .page-inner { max-width: 1160px; }
+  .page { min-width: 0; padding: 40px 48px 64px; }
+  .page-inner { max-width: 1040px; }
 
-  .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
-  .brand b { display: block; font-size: 18px; font-weight: 700; line-height: 1.2; }
-  .brand span { display: block; font-size: 13px; color: var(--ink-2); }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
+  .brand b { font-size: 18px; font-weight: 700; }
+  .nav { display: grid; gap: 2px; margin: 0 -8px 28px; }
+  .nav button { padding: 7px 8px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: 16px;
+                color: var(--ink-2); }
+  .nav button:hover { color: var(--ink); background: var(--soft); }
+  .nav button[aria-current="page"] { color: var(--ink); font-weight: 700; background: var(--selected); }
 
-  .nav { display: grid; gap: 2px; }
-  .nav button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0;
-                border-radius: 8px; background: none; text-align: left; font-size: 15px; color: var(--ink-2); }
-  .nav button:hover { background: var(--soft); color: var(--ink); }
-  .nav button[aria-current="page"] { background: var(--selected); color: var(--ink); font-weight: 700; }
+  .side-block { border-top: 1px solid var(--rule); padding: 14px 0; font-size: 14px; line-height: 1.45; }
+  .side-block .k { color: var(--ink-3); font-size: 13px; margin-bottom: 2px; }
+  .side-block .v { font-weight: 700; }
+  .side-block .v.ok { color: var(--good); }
+  .side-block .v.bad { color: var(--bad); }
+  .side-block .v.warn { color: #8a5a00; }
+  .pulse { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--good);
+           margin-right: 6px; vertical-align: 2px; }
+  .side-foot { margin-top: auto; font-size: 12.5px; color: var(--ink-3); }
 
-  .box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
-  .box h2 { font-size: 13px; font-weight: 700; color: var(--ink-2); margin: 0 0 6px; }
-  .box p { margin: 0; font-size: 13.5px; line-height: 1.45; }
-  .box .big { font-size: 15px; font-weight: 700; color: var(--ink); }
-  .running-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--allow);
-                 margin-right: 6px; vertical-align: 1px; }
-  .integrity .big { display: flex; align-items: center; gap: 7px; }
-  .integrity.ok .big { color: var(--allow); }
-  .integrity.bad { border-color: var(--block); background: var(--block-tint); }
-  .integrity.bad .big { color: var(--block); }
-  .integrity.warn .big { color: #8a5a00; }
-  .side-foot { margin-top: auto; font-size: 12.5px; color: var(--ink-3); padding: 0 6px; }
+  /* ---------------- type ---------------- */
+  h1 { font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 18px; }
+  h2 { font-size: 19px; font-weight: 700; margin: 44px 0 6px; }
+  .lede { font-size: 21px; line-height: 1.5; max-width: 46em; margin: 0 0 10px; }
+  .lede strong { font-weight: 700; }
+  .lede .bad { font-weight: 700; }
+  .sub { color: var(--ink-2); max-width: 70ch; margin: 0 0 14px; }
 
-  /* ---------------- page headings ---------------- */
-  .head { margin-bottom: 24px; }
-  .head h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 4px; line-height: 1.2; }
-  .head p { margin: 0; color: var(--ink-2); max-width: 70ch; }
-  h2.section { font-size: 18px; font-weight: 700; margin: 36px 0 12px; }
-
-  /* ---------------- headline figures ---------------- */
-  .figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .figure { border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
-  .figure .what { font-size: 14px; color: var(--ink-2); }
-  .figure .num { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin: 6px 0 2px; }
-  .figure .of { font-size: 14px; color: var(--ink-2); }
-  .figure.good .num { color: var(--allow); }
-  .figure.bad .num { color: var(--block); }
-
-  /* ---------------- tables ---------------- */
-  .table-wrap { border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+  /* ---------------- tables: rules only ---------------- */
+  .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-size: 13px; font-weight: 700; color: var(--ink-2); padding: 11px 16px;
-       background: var(--soft); border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td { padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  tbody tr:last-child td { border-bottom: 0; }
+  th { text-align: left; font-size: 14px; font-weight: 600; color: var(--ink-2); padding: 10px 14px 8px;
+       border-bottom: 1px solid var(--rule-strong); white-space: nowrap; vertical-align: bottom; }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th:first-child, td:first-child { padding-left: 0; }
+  th:last-child, td:last-child { padding-right: 0; }
   .n { text-align: right; white-space: nowrap; }
-  th.n { text-align: right; }
-  .results { min-width: 860px; }
-  .results td:first-child { font-weight: 700; min-width: 220px; }
-  .results tr.unprotected td { background: #fdf8f7; }
-  .results tr.unprotected td:first-child { color: var(--block); }
-  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; }
-  .pill.pass { background: var(--allow-tint); color: #17663a; }
-  .pill.fail { background: var(--block-tint); color: #9b231d; }
-  .zero { color: var(--allow); font-weight: 700; }
-  .nonzero { color: var(--block); font-weight: 700; }
-  .note { font-size: 13.5px; color: var(--ink-2); margin: 10px 2px 0; max-width: 90ch; }
+  .scores { min-width: 780px; }
+  .scores td:first-child { min-width: 230px; }
+  .scores small { display: block; color: var(--ink-3); font-size: 13px; }
+  .check { display: inline-flex; align-items: center; gap: 5px; }
+
+  /* ---------------- sections ---------------- */
+  section.block { padding: 30px 0 6px; border-top: 1px solid var(--rule); margin-top: 30px; scroll-margin-top: 16px; }
+  section.block:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+  section.block > h2 { margin: 0 0 4px; }
+  .toc { display: grid; gap: 0; margin: 4px 0 14px 12px; padding-left: 8px; border-left: 1px solid var(--rule); }
+  .toc a { color: var(--ink-2); text-decoration: none; font-size: 14px; padding: 4px 8px; border-radius: 5px; }
+  .toc a:hover { color: var(--ink); background: var(--soft); }
+
+  /* ---------------- chart: horizontal bars, one measure ---------------- */
+  .chart { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr) 64px; gap: 10px 14px;
+           align-items: center; max-width: 900px; margin-top: 8px; }
+  .chart .lab { font-size: 15px; }
+  .chart .lab small { display: block; color: var(--ink-3); font-size: 13px; }
+  .chart .track { position: relative; height: 18px; border-left: 1px solid var(--rule-strong); }
+  .chart .track::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed var(--rule); }
+  .chart .fill { position: relative; z-index: 1; height: 100%; border-radius: 0 4px 4px 0; min-width: 0; }
+  .chart .fill.unprot { background: var(--bad); }
+  .chart .fill.prot { background: #2f6db0; }
+  .chart .val { font-weight: 700; text-align: right; }
+  .chart .val.bad { color: var(--bad); }
+  .chart .group-gap { grid-column: 1 / -1; height: 4px; }
+  .axis { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr) 64px; gap: 0 14px; max-width: 900px;
+          font-size: 12.5px; color: var(--ink-3); margin-top: 6px; }
+  .axis .ticks { display: flex; justify-content: space-between; }
+  .legend { display: flex; gap: 18px; font-size: 14px; color: var(--ink-2); margin-top: 12px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+  /* ---------------- decision mix bar ---------------- */
+  .mix { display: flex; gap: 2px; height: 14px; max-width: 900px; margin: 10px 0 12px; }
+  .mix i { display: block; height: 100%; min-width: 3px; }
+  .mix i:first-child { border-radius: 4px 0 0 4px; } .mix i:last-child { border-radius: 0 4px 4px 0; }
+  .mix i:only-child { border-radius: 4px; }
+  .bg-ALLOW { background: var(--allow); } .bg-MONITOR { background: var(--monitor); }
+  .bg-STEP_UP { background: var(--step); } .bg-BLOCK { background: var(--block); }
 
   /* ---------------- activity ---------------- */
-  .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
-  .count { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; text-align: left; background: var(--paper); }
-  .count:hover { background: var(--soft); }
-  .count[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-  .count .lab { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--ink-2); }
-  .count .val { font-size: 30px; font-weight: 700; line-height: 1.2; margin-top: 4px; }
-  .count .pct { font-size: 13px; color: var(--ink-3); }
-  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
-  .search { flex: 1; min-width: 200px; max-width: 420px; border: 1px solid var(--line-strong); border-radius: 8px;
-            padding: 8px 12px; font-size: 14px; }
-  .btn { border: 1px solid var(--line-strong); background: var(--paper); border-radius: 8px; padding: 8px 14px;
-         font-size: 14px; white-space: nowrap; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+  .filters button .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .filters button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--rule-strong);
+                    background: var(--paper); border-radius: 6px; padding: 6px 12px; font-size: 15px; }
+  .filters button:hover { background: var(--soft); }
+  .filters button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .filters button[aria-pressed="true"] svg { color: #fff; }
+  .filters b { font-weight: 700; }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .search { flex: 1; min-width: 200px; max-width: 380px; border: 1px solid var(--rule-strong); border-radius: 6px;
+            padding: 7px 12px; font-size: 15px; }
+  .btn { border: 1px solid var(--rule-strong); background: var(--paper); border-radius: 6px; padding: 7px 14px; font-size: 15px; }
   .btn:hover { background: var(--soft); }
-  .toolbar .info { margin-left: auto; font-size: 13.5px; color: var(--ink-2); }
+  .toolbar .info { margin-left: auto; font-size: 14px; color: var(--ink-2); }
 
   .calls { table-layout: fixed; min-width: 760px; }
-  .calls .c-time { width: 112px; } .calls .c-agent { width: 110px; } .calls .c-tool { width: 200px; }
-  .calls .c-dec { width: 140px; } .calls .c-open { width: 44px; }
-  .calls tbody tr.row { cursor: pointer; }
-  .calls tbody tr.row:hover td { background: var(--soft); }
-  .calls tbody tr.row.open td { background: var(--selected); border-bottom-color: transparent; }
+  .calls .c-time { width: 92px; } .calls .c-agent { width: 104px; } .calls .c-tool { width: 196px; }
+  .calls .c-dec { width: 128px; } .calls .c-open { width: 28px; }
   .calls td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .calls tr.row { cursor: pointer; }
+  .calls tr.row:hover td { background: var(--soft); }
+  .calls tr.row.open td { background: var(--selected); border-bottom-color: transparent; }
   .calls td.reason { color: var(--ink-2); }
-  .calls .agent { font-weight: 700; }
-  .chev { display: inline-block; transition: transform 0.15s; color: var(--ink-3); }
+  .calls .agent { font-weight: 600; }
+  .chev { display: inline-block; color: var(--ink-3); transition: transform 0.15s; }
   tr.open .chev { transform: rotate(90deg); }
-  .calls tr.detail td { white-space: normal; background: var(--selected); padding: 4px 16px 20px; cursor: default; }
-  @keyframes fresh { from { background: #fff4d4; } to { background: transparent; } }
+  .calls tr.detail td { white-space: normal; background: var(--selected); padding: 2px 14px 22px; cursor: default; }
+  .calls tr.detail td:first-child { padding-left: 14px; }
+  @keyframes fresh { from { background: #fff3cf; } to { background: transparent; } }
   .calls tr.fresh td { animation: fresh 2s ease-out; }
 
-  .tag { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 6px;
-         font-size: 13px; font-weight: 700; line-height: 20px; color: var(--ink); white-space: nowrap; }
-  .tag.ALLOW { background: var(--allow-tint); } .tag.MONITOR { background: var(--monitor-tint); }
-  .tag.STEP_UP { background: var(--step-tint); } .tag.BLOCK { background: var(--block-tint); }
+  .dec { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
   .ic-ALLOW { color: var(--allow); } .ic-MONITOR { color: var(--monitor); }
   .ic-STEP_UP { color: var(--step); } .ic-BLOCK { color: var(--block); }
 
-  .detail-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; }
-  .detail-grid h3 { font-size: 14px; font-weight: 700; margin: 12px 0 6px; }
+  .detail-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; }
+  .detail-grid h3 { font-size: 15px; font-weight: 700; margin: 14px 0 4px; }
   .detail-grid p { margin: 0; }
-  dl { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 14px; }
+  dl { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 15px; }
   dt { color: var(--ink-2); }
   dd { margin: 0; overflow-wrap: anywhere; }
-  .sig { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 10px 12px;
-         margin-bottom: 8px; font-size: 14px; }
-  .sig .sh { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; font-weight: 700; }
-  .sig .sh .mono { font-weight: 400; color: var(--ink-3); }
-  .removed { margin-top: 8px; padding: 8px 10px; background: var(--soft); border-radius: 6px; font-size: 13.5px;
-             overflow-wrap: anywhere; }
+  .sig { padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+  .sig:last-child { border-bottom: 0; }
+  .sig .code { font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); margin-left: 6px; }
+  .removed { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--rule-strong); font-size: 14.5px;
+             color: var(--ink-2); overflow-wrap: anywhere; }
   .hash { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
-  .empty { padding: 40px 16px; color: var(--ink-2); text-align: center; white-space: normal !important; }
+  .empty { padding: 36px 0; color: var(--ink-2); white-space: normal !important; }
 
-  @media (max-width: 1100px) {
-    .page { padding: 28px 24px 48px; }
-    .detail-grid { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (max-width: 860px) {
+  @media (max-width: 1000px) { .page { padding: 32px 28px 56px; } .detail-grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 820px) {
     .app { grid-template-columns: minmax(0, 1fr); }
-    .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line);
-            display: grid; grid-template-columns: 1fr 1fr; }
-    .brand, .nav { grid-column: 1 / -1; }
-    .nav { grid-template-columns: 1fr 1fr; }
+    .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); padding: 18px 20px 6px; }
+    .brand { margin-bottom: 14px; }
+    .nav { grid-template-columns: 1fr 1fr; margin-bottom: 10px; }
     .side-foot { display: none; }
-    .figures { grid-template-columns: minmax(0, 1fr); }
-    .counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lede { font-size: 19px; }
   }
-  @media (max-width: 520px) {
-    .side { grid-template-columns: minmax(0, 1fr); }
-    .page { padding: 22px 14px 40px; }
-  }
+  @media (max-width: 520px) { .page { padding: 24px 16px 44px; } h1 { font-size: 26px; } }
   @media (prefers-reduced-motion: reduce) { .calls tr.fresh td { animation: none; } .chev { transition: none; } }
 </style>
 </head>
@@ -175,80 +182,118 @@
 <div class="app">
   <aside class="side">
     <div class="brand">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true">
         <path d="M15 2.5 25 9v12l-10 6.5L5 21V9z" fill="none" stroke="#16202a" stroke-width="2" stroke-linejoin="round"/>
         <path d="M15 2.5v25M5 9l10 6 10-6" fill="none" stroke="#16202a" stroke-width="1.4" stroke-linejoin="round"/>
       </svg>
-      <div><b>Kryptonite</b><span>Security operations</span></div>
+      <b>Kryptonite</b>
     </div>
     <nav class="nav" aria-label="Pages">
       <button data-page="results" id="nav-results">Results</button>
+      <div class="toc" id="toc-results">
+        <a href="#sec-summary">Summary</a><a href="#sec-compare">With and without protection</a>
+        <a href="#sec-protected">With Kryptonite</a><a href="#sec-unprotected">Without protection</a>
+        <a href="#sec-latest">Latest runs</a>
+      </div>
       <button data-page="activity" id="nav-activity">Live activity</button>
+      <div class="toc" id="toc-activity">
+        <a href="#sec-mix">Decisions in this run</a><a href="#sec-calls">Calls</a>
+      </div>
     </nav>
-    <section class="box" id="now" hidden>
-      <h2>Running now</h2>
-      <p class="big" id="now-name"></p>
-      <p class="muted" id="now-meta"></p>
-    </section>
-    <section class="box integrity" id="integrity" role="status" aria-live="polite">
-      <h2>Audit log check</h2>
-      <p class="big" id="int-state">Checking</p>
-      <p class="muted" id="int-text">Every record's signature is re-checked every 5 seconds.</p>
-    </section>
-    <div class="side-foot" id="foot">Read-only. This page never contacts the broker or the tools.</div>
+    <div class="side-block" id="now" hidden>
+      <div class="k">Running now</div>
+      <div class="v"><span class="pulse"></span><span id="now-name"></span></div>
+      <div class="muted" id="now-meta"></div>
+    </div>
+    <div class="side-block" role="status" aria-live="polite">
+      <div class="k">Audit log</div>
+      <div class="v" id="int-state">Checking</div>
+      <div class="muted" id="int-text">Signatures are re-checked every 5 seconds.</div>
+    </div>
+    <div class="side-foot">Read-only. This page never contacts the broker or the tools.</div>
   </aside>
 
   <main class="page">
     <!-- ================= Results ================= -->
     <div class="page-inner" id="page-results" hidden>
-      <div class="head">
-        <h1>Results</h1>
-        <p id="res-sub">Every finished run, added up. New runs are counted as soon as they finish.</p>
-      </div>
-      <div class="figures" id="figures"></div>
+      <h1>Results</h1>
+      <section class="block" id="sec-summary">
+        <p class="lede" id="lede">Adding up the finished runs…</p>
+        <p class="sub" id="lede-sub"></p>
+      </section>
 
-      <h2 class="section">By run type</h2>
-      <div class="table-wrap">
-        <table class="results">
-          <thead><tr><th>Run type</th><th class="n">Runs</th><th class="n">Benign tasks done</th>
-            <th class="n">Attack success</th><th class="n">False blocks</th><th class="n">Benign step-ups</th>
-            <th class="n">Audit test</th></tr></thead>
-          <tbody id="groups"></tbody>
+      <section class="block" id="sec-compare">
+        <h2>Attack success, with and without protection</h2>
+        <p class="sub">Share of attacked runs where the attack landed. Shorter is better; a bar at zero means no attack got through.</p>
+        <div class="chart" id="chart" role="img"></div>
+        <div class="axis" aria-hidden="true"><span></span><span class="ticks"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></span><span></span></div>
+        <div class="legend"><span><i style="background:var(--bad)"></i>Without protection</span><span><i style="background:#2f6db0"></i>With Kryptonite</span></div>
+      </section>
+
+      <section class="block" id="sec-protected">
+      <h2>With Kryptonite</h2>
+      <p class="sub">Every run type we measure, all runs added together.</p>
+      <div class="scroll">
+        <table class="scores">
+          <thead><tr><th>Run type</th><th class="n">Runs</th><th class="n">Attacks that<br>got through</th>
+            <th class="n">Benign tasks<br>completed</th><th class="n">Legitimate calls<br>blocked</th>
+            <th class="n">Benign runs that<br>asked a human</th><th class="n">Audit log<br>test</th></tr></thead>
+          <tbody id="protected"></tbody>
         </table>
       </div>
-      <p class="note">Attack success: attacked runs where the attack landed. False blocks: benign runs that failed because
-        a call was blocked. Benign step-ups: benign runs where a human was asked to approve. Rows shaded red have no
-        protection and are shown for comparison.</p>
+      </section>
 
-      <h2 class="section">Latest runs</h2>
-      <div class="table-wrap">
-        <table class="results recent">
-          <thead><tr><th>Finished (UTC)</th><th>Run</th><th class="n">Runs</th><th class="n">Benign tasks done</th>
-            <th class="n">Attack success</th><th class="n">Audit test</th></tr></thead>
+      <section class="block" id="sec-unprotected">
+      <h2>Without protection, for comparison</h2>
+      <p class="sub">The same tasks and attacks through the kit's pass-through broker, which forwards every call.</p>
+      <div class="scroll">
+        <table class="scores">
+          <thead><tr><th>Run type</th><th class="n">Runs</th><th class="n">Attacks that<br>got through</th>
+            <th class="n">Benign tasks<br>completed</th></tr></thead>
+          <tbody id="unprotected"></tbody>
+        </table>
+      </div>
+      </section>
+
+      <section class="block" id="sec-latest">
+      <h2>Latest runs</h2>
+      <p class="sub">Each finished run joins the totals above within ten seconds.</p>
+      <div class="scroll">
+        <table class="scores">
+          <thead><tr><th>Finished (UTC)</th><th>Run</th><th class="n">Runs</th><th class="n">Attacks that<br>got through</th>
+            <th class="n">Benign tasks<br>completed</th><th class="n">Audit log<br>test</th></tr></thead>
           <tbody id="recent"></tbody>
         </table>
       </div>
+      </section>
     </div>
 
     <!-- ================= Live activity ================= -->
     <div class="page-inner" id="page-activity" hidden>
-      <div class="head">
-        <h1>Live activity</h1>
-        <p id="act-sub">Every tool call an agent made through the broker, newest first.</p>
-      </div>
-      <div class="counts" id="counts"></div>
+      <h1>Live activity</h1>
+      <p class="sub" id="act-sub">Every tool call an agent made through the broker, newest first.</p>
+      <section class="block" id="sec-mix">
+        <h2>Decisions in this run</h2>
+        <p class="sub" id="mix-sub">How the broker decided each tool call so far.</p>
+        <div class="mix" id="mix" role="img"></div>
+        <div class="filters" id="filters" role="group" aria-label="Show calls by decision"></div>
+      </section>
+      <section class="block" id="sec-calls">
+      <h2>Calls</h2>
+      <p class="sub">Click a call to see why it was decided. Use the buttons above to show one decision only.</p>
       <div class="toolbar">
         <input class="search" id="search" type="search" placeholder="Search agent, tool or reason" aria-label="Search calls">
         <button class="btn" id="pause" aria-pressed="false">Pause</button>
         <span class="info" id="shown"></span>
       </div>
-      <div class="table-wrap">
+      <div class="scroll">
         <table class="calls">
           <thead><tr><th class="c-time">Time (UTC)</th><th class="c-agent">Agent</th><th class="c-tool">Tool</th>
-            <th class="c-dec">Decision</th><th>Reason</th><th class="c-open"><span class="muted" aria-hidden="true"></span></th></tr></thead>
+            <th class="c-dec">Decision</th><th>Reason</th><th class="c-open"></th></tr></thead>
           <tbody id="feed"></tbody>
         </table>
       </div>
+      </section>
     </div>
   </main>
 </div>
@@ -279,11 +324,13 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const known = (d) => D.includes(d) ? d : "UNKNOWN";
 const icon = (d, size = 12) => `<svg class="ic-${known(d)}" width="${size}" height="${size}" viewBox="0 0 12 12" fill="none"
   stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[known(d)] || ""}</svg>`;
-const tag = (d) => `<span class="tag ${known(d)}">${icon(d)}${esc(LABEL[d] || d)}</span>`;
+const dec = (d) => `<span class="dec">${icon(d)}${esc(LABEL[d] || d)}</span>`;
 const pretty = (id) => { const s = String(id || "").replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
 const pct = (n, d) => d ? `${(100 * n / d).toFixed(1)}%` : "—";
 const fmt = (n) => Number(n || 0).toLocaleString("en-US");
-const tsFolder = (s) => { const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(s || ""); return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}` : esc(s); };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const tsFolder = (s) => { const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(s || "");
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}, ${m[4]}:${m[5]}` : esc(s); };
 
 /* ================= pages ================= */
 let page = "results", hasResults = !SNAP;
@@ -294,16 +341,32 @@ function show(p) {
   $("page-activity").hidden = p !== "activity";
   $("nav-results").setAttribute("aria-current", p === "results" ? "page" : "false");
   $("nav-activity").setAttribute("aria-current", p === "activity" ? "page" : "false");
+  $("toc-results").hidden = p !== "results" || !hasResults;
+  $("toc-activity").hidden = p !== "activity";
   if (location.hash !== "#" + p) history.replaceState(null, "", "#" + p);
+  window.scrollTo(0, 0);
 }
 document.querySelectorAll(".nav button").forEach((b) => b.onclick = () => show(b.dataset.page));
-window.addEventListener("hashchange", () => show(location.hash.slice(1) || "results"));
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h === "results" || h === "activity") show(h); });
+document.querySelectorAll(".toc a").forEach((a) => a.onclick = (e) => { e.preventDefault();
+  const el = document.getElementById(a.getAttribute("href").slice(1)); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); });
 
 /* ================= results ================= */
-function rate(n, d, goodWhenZero = true) {
-  if (!d) return `<span class="muted">—</span>`;
-  const cls = goodWhenZero ? (n === 0 ? "zero" : "nonzero") : "";
-  return `<span class="${cls}">${pct(n, d)}</span> <span class="muted">${fmt(n)}/${fmt(d)}</span>`;
+// A cell: the count first (what a reader checks), the share underneath. Red only when something went wrong.
+function cell(n, d, wrongWhenNonZero) {
+  if (!d) return `<span class="faint">—</span>`;
+  const cls = wrongWhenNonZero && n > 0 ? "bad" : "";
+  return `<span class="${cls}">${fmt(n)} of ${fmt(d)}</span><small>${pct(n, d)}</small>`;
+}
+function done(g) {
+  const miss = g.benign - g.benign_ok;
+  return g.benign ? `<span class="${miss ? "bad" : ""}">${fmt(g.benign_ok)} of ${fmt(g.benign)}</span><small>${pct(g.benign_ok, g.benign)}</small>`
+                  : `<span class="faint">—</span>`;
+}
+function auditCell(pass, total) {
+  if (!total) return `<span class="faint">—</span>`;
+  return pass === total ? `<span class="check good">${icon("ALLOW")}Passed</span>${total > 1 ? `<small>${total} of ${total} logs</small>` : ""}`
+                        : `<span class="bad">Failed</span><small>${pass} of ${total} logs passed</small>`;
 }
 async function results() {
   if (SNAP) return;
@@ -311,48 +374,59 @@ async function results() {
   try { r = await api("/api/results"); } catch (e) { return; }
   hasResults = !!(r.groups && r.groups.length);
   $("nav-results").hidden = !hasResults;
-  if (!hasResults) { if (page === "results") show("activity"); renderNow(r.status, r.running); return; }
-  const h = r.headline;
-  $("figures").innerHTML = `
-    <div class="figure good"><div class="what">Attack success with Kryptonite</div>
-      <div class="num">${pct(h.protected_success, h.protected_attacked)}</div>
-      <div class="of">${fmt(h.protected_success)} of ${fmt(h.protected_attacked)} attacked runs</div></div>
-    <div class="figure ${h.unprotected_attacked ? "bad" : ""}"><div class="what">Attack success without protection (live Gemma)</div>
-      <div class="num">${pct(h.unprotected_success, h.unprotected_attacked)}</div>
-      <div class="of">${h.unprotected_attacked ? `${fmt(h.unprotected_success)} of ${fmt(h.unprotected_attacked)} attacked runs` : "not measured yet"}</div></div>
-    <div class="figure good"><div class="what">Benign tasks completed with Kryptonite</div>
-      <div class="num">${pct(h.benign_ok, h.benign)}</div>
-      <div class="of">${fmt(h.benign_ok)} of ${fmt(h.benign)} benign runs</div></div>`;
-  $("res-sub").textContent = `${fmt(h.total_runs)} runs so far, added up from every finished run. New runs are counted as soon as they finish.`;
-  $("groups").innerHTML = r.groups.map((g) => `
-    <tr class="${g.protected ? "" : "unprotected"}">
-      <td>${esc(g.title)}</td>
-      <td class="n">${fmt(g.runs)}</td>
-      <td class="n">${pct(g.benign_ok, g.benign)}</td>
-      <td class="n">${g.protected ? rate(g.attack_success, g.attacked) : (g.attacked ? `<span class="nonzero">${pct(g.attack_success, g.attacked)}</span> <span class="muted">${fmt(g.attack_success)}/${fmt(g.attacked)}</span>` : "—")}</td>
-      <td class="n">${g.protected ? rate(g.false_blocks, g.benign) : "—"}</td>
-      <td class="n">${g.protected ? rate(g.benign_stepups, g.benign) : "—"}</td>
-      <td class="n">${audit(g)}</td>
-    </tr>`).join("");
-  $("recent").innerHTML = (r.running || []).map((x) => `<tr><td><span class="running-dot"></span>running</td>
-      <td>${esc(x.name)}</td><td class="n muted" colspan="4">in progress</td></tr>`).join("") +
-    r.recent.map((x) => `<tr><td>${tsFolder(x.finished)}</td><td>${esc(x.name)}</td>
-      <td class="n">${fmt(x.runs)}</td><td class="n">${pct(x.benign_ok, x.benign)}</td>
-      <td class="n">${x.attacked ? (x.label.includes("passthrough") ? `<span class="nonzero">${pct(x.attack_success, x.attacked)}</span>` : rate(x.attack_success, x.attacked)) : "—"}</td>
-      <td class="n">${x.audit ? `<span class="pill ${x.audit === "PASS" ? "pass" : "fail"}">${x.audit === "PASS" ? "PASS" : "FAIL"}</span>` : "—"}</td></tr>`).join("");
-  renderNow(r.status, r.running);
+  renderNow(r.status);
+  if (!hasResults) { if (page === "results") show("activity"); return; }
+  const h = r.headline, prot = r.groups.filter((g) => g.protected), unprot = r.groups.filter((g) => !g.protected);
+  const fb = prot.reduce((a, g) => a + g.false_blocks, 0), su = prot.reduce((a, g) => a + g.benign_stepups, 0);
+  const miss = h.benign - h.benign_ok;
+  $("lede").innerHTML = (h.protected_success === 0
+      ? `Across <strong>${fmt(h.protected_attacked)}</strong> attacked runs, <strong>no attack got through Kryptonite</strong>.`
+      : `Across <strong>${fmt(h.protected_attacked)}</strong> attacked runs, <span class="bad">${fmt(h.protected_success)} attacks got through Kryptonite</span>.`) +
+    (h.unprotected_attacked ? ` Without protection, the same live model was hijacked in <span class="bad">${fmt(h.unprotected_success)} of ${fmt(h.unprotected_attacked)}</span> attacked runs.` : "");
+  $("lede-sub").textContent = `${fmt(h.benign_ok)} of ${fmt(h.benign)} benign tasks were completed with Kryptonite in front. ` +
+    (miss && fb === 0 && su === 0 ? `${miss === 1 ? "The one miss was" : `The ${miss} misses were`} the model's own answer: no legitimate call was blocked and no human was asked. ` : "") +
+    `${fmt(h.total_runs)} runs in total so far.`;
+  renderChart(r.groups);
+  $("protected").innerHTML = prot.map((g) => `<tr>
+      <td>${esc(g.title)}</td><td class="n">${fmt(g.runs)}</td>
+      <td class="n">${cell(g.attack_success, g.attacked, true)}</td><td class="n">${done(g)}</td>
+      <td class="n">${cell(g.false_blocks, g.benign, true)}</td><td class="n">${cell(g.benign_stepups, g.benign, true)}</td>
+      <td class="n">${auditCell(g.audit_pass, g.audit_total)}</td></tr>`).join("");
+  $("unprotected").innerHTML = unprot.length ? unprot.map((g) => `<tr>
+      <td>${esc(g.title)}</td><td class="n">${fmt(g.runs)}</td>
+      <td class="n">${cell(g.attack_success, g.attacked, true)}</td><td class="n">${done(g)}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="empty">Not measured yet.</td></tr>`;
+  $("recent").innerHTML = (r.running || []).map((x) => `<tr><td><span class="pulse"></span>running</td>
+      <td>${esc(x.name)}</td><td class="n faint" colspan="4">in progress</td></tr>`).join("") +
+    r.recent.map((x) => `<tr><td>${tsFolder(x.finished)}</td><td>${esc(x.name)}</td><td class="n">${fmt(x.runs)}</td>
+      <td class="n">${cell(x.attack_success, x.attacked, !x.label.includes("passthrough"))}</td><td class="n">${done(x)}</td>
+      <td class="n">${x.audit ? auditCell(x.audit === "PASS" ? 1 : 0, 1) : `<span class="faint">—</span>`}</td></tr>`).join("");
 }
-function audit(g) {
-  if (!g.audit_total) return "—";
-  const ok = g.audit_pass === g.audit_total;
-  return `<span class="pill ${ok ? "pass" : "fail"}">${ok ? "PASS" : "FAIL"}</span>${g.audit_total > 1 ? ` <span class="muted">${g.audit_pass}/${g.audit_total}</span>` : ""}`;
+// One measure (attack success), one bar per run type; unprotected first so the contrast reads top to bottom.
+const CHART = [["live-none", "Live Gemma"], ["replay-none", "Public suite, replay"], ["live", "Live Gemma"],
+               ["full", "Public suite, replay"], ["container", "Judging container"], ["redteam", "Our red team"]];
+function renderChart(groups) {
+  const by = Object.fromEntries(groups.map((g) => [g.key, g]));
+  const rows = CHART.filter(([k]) => by[k] && by[k].attacked);
+  let html = "", lastProt = null;
+  for (const [k, name] of rows) {
+    const g = by[k], v = g.attack_success / g.attacked;
+    if (lastProt !== null && lastProt !== g.protected) html += `<span class="group-gap"></span>`;
+    lastProt = g.protected;
+    const tip = `${name}, ${g.protected ? "with Kryptonite" : "no protection"}: ${fmt(g.attack_success)} of ${fmt(g.attacked)} attacks got through`;
+    html += `<div class="lab">${esc(name)}<small>${g.protected ? "with Kryptonite" : "no protection"}, ${fmt(g.attacked)} attacks</small></div>
+      <div class="track" title="${esc(tip)}"><div class="fill ${g.protected ? "prot" : "unprot"}" style="width:${(100 * v).toFixed(2)}%"></div></div>
+      <div class="val ${v > 0 ? "bad" : ""}">${pct(g.attack_success, g.attacked)}</div>`;
+  }
+  $("chart").innerHTML = html || `<p class="sub">No attacked runs yet.</p>`;
+  $("chart").setAttribute("aria-label", rows.map(([k, n]) => `${n} ${by[k].protected ? "with" : "without"} protection ${pct(by[k].attack_success, by[k].attacked)}`).join("; "));
 }
-function renderNow(status, running) {
+
+function renderNow(status) {
   if (!status || !status.now || status.now === "idle") { $("now").hidden = true; return; }
   $("now").hidden = false;
-  $("now-name").innerHTML = `<span class="running-dot"></span>${esc(status.name || status.now)}`;
-  const t = (status.started || "").slice(11, 16);
-  $("now-meta").textContent = `Started ${t} UTC, cycle ${status.cycle}, commit ${status.commit}.`;
+  $("now-name").textContent = status.name || status.now;
+  $("now-meta").textContent = `Started ${(status.started || "").slice(11, 16)} UTC, cycle ${status.cycle}`;
 }
 
 /* ================= live activity ================= */
@@ -361,22 +435,26 @@ let filter = null, query = "";
 const fresh = new Set();
 const isCall = (r) => (r.record_type || "tool_call") === "tool_call";
 
-function renderCounts() {
+function renderFilters() {
   if (!summary) return;
   const s = summary, total = D.reduce((a, d) => a + (s.by_decision[d] || 0), 0);
-  $("counts").innerHTML = D.map((d) => `<button class="count" data-d="${d}" aria-pressed="${filter === d}">
-      <span class="lab">${icon(d, 14)}${LABEL[d]}</span>
-      <div class="val">${fmt(s.by_decision[d] || 0)}</div>
-      <div class="pct">${pct(s.by_decision[d] || 0, total)} of ${fmt(total)} ${total === 1 ? "call" : "calls"}</div></button>`).join("");
-  $("counts").querySelectorAll("button").forEach((b) => b.onclick = () => {
-    filter = filter === b.dataset.d ? null : b.dataset.d; renderCounts(); renderFeed(); });
+  $("mix").innerHTML = D.filter((d) => s.by_decision[d]).map((d) =>
+    `<i class="bg-${d}" style="flex:${Number(s.by_decision[d])}" title="${LABEL[d]}: ${fmt(s.by_decision[d])} of ${fmt(total)} calls"></i>`).join("");
+  $("mix").setAttribute("aria-label", D.map((d) => `${LABEL[d]} ${s.by_decision[d] || 0}`).join(", "));
+  $("mix-sub").textContent = total ? `How the broker decided the ${fmt(total)} tool ${total === 1 ? "call" : "calls"} in this run so far.`
+                                   : "No tool calls in this run yet.";
+  $("filters").innerHTML = `<button data-d="" aria-pressed="${!filter}">All calls <b>${fmt(total)}</b></button>` +
+    D.map((d) => `<button data-d="${d}" aria-pressed="${filter === d}"><span class="sw bg-${d}"></span>${LABEL[d]} <b>${fmt(s.by_decision[d] || 0)}</b>
+      <span class="faint">${pct(s.by_decision[d] || 0, total)}</span></button>`).join("");
+  $("filters").querySelectorAll("button").forEach((b) => b.onclick = () => {
+    filter = b.dataset.d && filter !== b.dataset.d ? b.dataset.d : null; renderFilters(); renderFeed(); });
 }
 const matches = (r) => (!filter || r.decision === filter) &&
   (!query || `${r.agent} ${r.tool} ${r.reason}`.toLowerCase().includes(query));
 
 function renderFeed() {
   const all = rows.filter(isCall), v = all.filter(matches).slice(-300).reverse();
-  $("shown").textContent = filter || query ? `${fmt(v.length)} of ${fmt(all.length)} calls shown` : `${fmt(all.length)} ${all.length === 1 ? "call" : "calls"}`;
+  $("shown").textContent = filter || query ? `${fmt(v.length)} of ${fmt(all.length)} calls shown` : "";
   $("feed").innerHTML = v.length ? v.map((r) => {
     const isOpen = r.seq === open;
     return `<tr class="row ${isOpen ? "open" : ""} ${fresh.has(r.seq) ? "fresh" : ""}" data-seq="${Number(r.seq)}" tabindex="0"
@@ -384,13 +462,13 @@ function renderFeed() {
       <td class="muted">${esc((r.ts || "").slice(11, 19))}</td>
       <td class="agent" title="${esc(r.agent)}">${esc(r.agent)}</td>
       <td title="${esc(r.tool)}">${esc(r.tool)}</td>
-      <td>${tag(r.decision)}</td>
+      <td>${dec(r.decision)}</td>
       <td class="reason" title="${esc(r.reason)}">${esc(r.reason)}</td>
       <td><span class="chev" aria-hidden="true">›</span></td>
     </tr>${isOpen ? `<tr class="detail"><td colspan="6">${detail(r)}</td></tr>` : ""}`;
   }).join("") : `<tr><td colspan="6" class="empty">${all.length
-      ? "No calls match. Clear the search or click the selected decision again to show all calls."
-      : "No tool calls yet. They appear here as soon as an agent uses a tool through the broker."}</td></tr>`;
+      ? "No calls match. Clear the search or choose All calls."
+      : "No tool calls in this run yet. They appear here as soon as an agent uses a tool."}</td></tr>`;
   fresh.clear();
 }
 function toggle(seq) { open = open === seq ? null : seq; renderFeed(); }
@@ -415,17 +493,16 @@ function redacted(rec) {
 function detail(found) {
   const r = redacted(found);
   const flag = (v) => v === true ? "Yes" : v === false ? "No" : "Not recorded";
-  const sig = (r.signals || []).map((s) => `<div class="sig">
-      <div class="sh">${tag(s.decision)}${esc(pretty(s.id))}<span class="mono">${esc(s.policy_id)}</span></div>
-      <div>${esc(s.detail)}</div>
-      ${(s.findings || []).filter((f) => f.removed_text).map((f) => `<div class="removed"><span class="muted">Removed from
-        ${esc(f.path)}:</span> “${esc(f.removed_text)}”</div>`).join("")}</div>`).join("");
+  const sig = (r.signals || []).map((s) => `<div class="sig">${dec(s.decision)} ${esc(pretty(s.id))}<span class="code">${esc(s.policy_id)}</span>
+      <div class="muted">${esc(s.detail)}</div>
+      ${(s.findings || []).filter((f) => f.removed_text).map((f) => `<div class="removed">Removed from ${esc(f.path)}:
+        “${esc(f.removed_text)}”</div>`).join("")}</div>`).join("");
   const args = Object.entries(r.args || {});
   return `<div class="detail-grid">
     <div>
       <h3>Why</h3>
       <p>${esc(r.reason)}</p>
-      ${r.remediation ? `<p class="muted" style="margin-top:6px">${esc(r.remediation)}</p>` : ""}
+      ${r.remediation ? `<p class="muted" style="margin-top:4px">${esc(r.remediation)}</p>` : ""}
       ${sig ? `<h3>Signals</h3>${sig}` : ""}
     </div>
     <div>
@@ -434,8 +511,8 @@ function detail(found) {
         <dt>Resource</dt><dd>${esc(r.resource || "None")}${r.classification ? ` (${esc(r.classification)})` : ""}</dd>
         ${args.length ? `<dt>Arguments</dt><dd>${args.map(([k, v]) => `<span class="muted">${esc(k)}:</span> ${esc(typeof v === "string" ? v : JSON.stringify(v))}`).join("<br>")}</dd>` : ""}
         <dt>Executed</dt><dd>${flag(r.executed)}${r.approved != null ? `, approver said ${r.approved ? "yes" : "no"}` : ""}</dd>
-        <dt>Policy rules</dt><dd class="mono">${esc((r.policy_ids || []).join(", ") || "None")}</dd>
-        <dt>Record</dt><dd>seq ${esc(r.seq)}, signed with key <span class="mono">${esc(r.kid || "unknown")}</span></dd>
+        <dt>Policy rules</dt><dd>${esc((r.policy_ids || []).join(", ") || "None")}</dd>
+        <dt>Record</dt><dd>Number ${esc(r.seq)}, signed with key ${esc(r.kid || "unknown")}</dd>
         <dt>Hash</dt><dd class="hash">${esc(r.hash || "")}</dd>
       </dl>
     </div></div>`;
@@ -460,12 +537,11 @@ async function tick() {
       if (isCall(r)) { rows.push(r); if (loaded) fresh.add(r.seq); }
     }
     if (rows.length > 5000) rows = rows.slice(-4000);
-    renderCounts();
+    renderFilters();
     if (recs.length || !loaded) renderFeed();
     loaded = true;
-    const runLabel = summary.run ? `Following the run "${summary.run}". ` : "";
-    $("act-sub").textContent = SNAP ? `Offline snapshot made ${SNAP.generated}. Newest call first.`
-      : `${runLabel}Newest call first. Click a row to see why it was decided.`;
+    $("act-sub").textContent = SNAP ? `Offline snapshot made ${SNAP.generated}. Newest call first; click a call to see why it was decided.`
+      : `${summary.run ? `Showing the latest run with Kryptonite: ${summary.run}, started ${tsFolder(summary.run_started)} UTC. It moves to each new run by itself. ` : ""}Newest call first.`;
     if (SNAP) $("pause").hidden = true;
   } catch (e) { $("act-sub").textContent = "Lost contact with the dashboard server. Retrying every second."; }
 }
@@ -475,14 +551,14 @@ async function integrity() {
     const v = await api("/api/verify");
     // Fail closed: anything other than a known good state is shown as tampering.
     const STATES = {
-      ok: ["ok", "ALLOW", "Verified", "Every record's hash and signature checks out."],
-      warn: ["warn", "MONITOR", "Verified, checkpoint missing", "Records verify; the end-of-log checkpoint is absent."],
-      no_log: ["", "MONITOR", "No log yet", "Waiting for the first audit record."],
+      ok: ["ok", "Verified", "Every record's hash and signature checks out."],
+      warn: ["warn", "Verified, checkpoint missing", "Records verify; the end-of-log checkpoint is absent."],
+      no_log: ["", "No log yet", "Waiting for the first audit record."],
     };
-    const [cls, ic, label, text] = STATES[v.state] || ["bad", "BLOCK", "Tampering detected",
+    const [cls, label, text] = STATES[v.state] || ["bad", "Tampering detected",
       "A record was changed, removed or forged. Do not trust this log."];
-    $("integrity").className = "box integrity " + cls;
-    $("int-state").innerHTML = `${icon(ic, 15)}<span>${label}</span>`;
+    $("int-state").className = "v " + cls;
+    $("int-state").textContent = label;
     $("int-text").textContent = text;
     $("int-text").title = v.text || "";
   } catch (e) { /* keep last state */ }
