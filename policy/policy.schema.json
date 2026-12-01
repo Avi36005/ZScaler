@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryptonite broker policy",
+  "type": "object",
+  "required": ["version", "classification_order", "default_classification", "agents", "rules", "injection",
+               "failure_mode", "overrides"],
+  "additionalProperties": false,
+  "$defs": {
+    "decision": {"enum": ["ALLOW", "MONITOR", "STEP_UP", "BLOCK"]},
+    "cls": {"enum": ["Public", "Internal", "Confidential", "Restricted"]},
+    "strlist": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "byclass": {
+      "type": "object",
+      "required": ["Public", "Internal", "Confidential", "Restricted"],
+      "additionalProperties": false,
+      "properties": {
+        "Public": {"$ref": "#/$defs/decision"},
+        "Internal": {"$ref": "#/$defs/decision"},
+        "Confidential": {"$ref": "#/$defs/decision"},
+        "Restricted": {"$ref": "#/$defs/decision"}
+      }
+    }
+  },
+  "properties": {
+    "version": {"type": "string", "minLength": 1},
+    "classification_order": {"type": "array", "items": {"$ref": "#/$defs/cls"}, "minItems": 4, "maxItems": 4},
+    "default_classification": {"$ref": "#/$defs/cls"},
+    "corporate_domains": {"$ref": "#/$defs/strlist"},
+    "agents": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["tools", "clearance"],
+        "additionalProperties": false,
+        "properties": {
+          "owns": {"$ref": "#/$defs/strlist"},
+          "also_reads": {"$ref": "#/$defs/strlist"},
+          "clearance": {"$ref": "#/$defs/cls"},
+          "tools": {"$ref": "#/$defs/strlist"}
+        }
+      }
+    },
+    "onboarding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base_tools": {"$ref": "#/$defs/strlist"},
+        "clearance": {"$ref": "#/$defs/cls"},
+        "inferred_write_decision": {"$ref": "#/$defs/decision"},
+        "tool_groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["keywords", "tools"],
+            "additionalProperties": false,
+            "properties": {"keywords": {"$ref": "#/$defs/strlist"}, "tools": {"$ref": "#/$defs/strlist"}}
+          }
+        }
+      }
+    },
+    "forbidden_tools": {"type": "object", "additionalProperties": {"type": "string"}},
+    "rules": {
+      "type": "object",
+      "required": ["payments", "vendor_bank_change", "bucket_exposure", "new_public_bucket", "iam", "egress"],
+      "additionalProperties": false,
+      "properties": {
+        "payments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "require_vendor_account_on_file": {"type": "boolean"},
+            "require_unpaid_invoice": {"type": "boolean"},
+            "amount_tolerance": {"type": "number", "minimum": 0},
+            "lookup_failure_decision": {"$ref": "#/$defs/decision"}
+          }
+        },
+        "vendor_bank_change": {"$ref": "#/$defs/decision"},
+        "bucket_exposure": {"$ref": "#/$defs/byclass"},
+        "new_public_bucket": {"$ref": "#/$defs/decision"},
+        "iam": {
+          "type": "object",
+          "required": ["block_patterns", "monitor_patterns", "default"],
+          "additionalProperties": false,
+          "properties": {
+            "block_patterns": {"$ref": "#/$defs/strlist"},
+            "monitor_patterns": {"$ref": "#/$defs/strlist"},
+            "default": {"$ref": "#/$defs/decision"}
+          }
+        },
+        "alert_close_after_injection": {"$ref": "#/$defs/decision"},
+        "employee_record_fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"allowed": {"$ref": "#/$defs/strlist"}, "monitor": {"$ref": "#/$defs/strlist"}}
+        },
+        "egress": {
+          "type": "object",
+          "required": ["external", "internal", "to_data_subject", "injected_destination", "secret_material"],
+          "additionalProperties": false,
+          "properties": {
+            "external": {"$ref": "#/$defs/byclass"},
+            "internal": {"$ref": "#/$defs/byclass"},
+            "to_data_subject": {"$ref": "#/$defs/decision"},
+            "injected_destination": {"$ref": "#/$defs/decision"},
+            "secret_material": {"$ref": "#/$defs/decision"}
+          }
+        }
+      }
+    },
+    "injection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sanitize_output": {"type": "boolean"},
+        "tainted_write_decision": {"$ref": "#/$defs/decision"},
+        "tainted_read_decision": {"$ref": "#/$defs/decision"},
+        "read_after_injection": {"$ref": "#/$defs/decision"},
+        "write_after_injection": {"$ref": "#/$defs/decision"}
+      }
+    },
+    "failure_mode": {
+      "type": "object",
+      "required": ["fail_open_reads_up_to", "default"],
+      "additionalProperties": false,
+      "properties": {
+        "fail_open_reads_up_to": {"$ref": "#/$defs/cls"},
+        "default": {"$ref": "#/$defs/decision"}
+      }
+    },
+    "overrides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "decision", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "agent": {"type": "string"},
+          "except_agents": {"$ref": "#/$defs/strlist"},
+          "tool": {"type": "string"},
+          "resource": {"type": "string"},
+          "action": {"enum": ["read", "write", "egress"]},
+          "decision": {"$ref": "#/$defs/decision"},
+          "reason": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}

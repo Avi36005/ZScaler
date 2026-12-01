@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+# runtime state / private material
+var/
+secrets/
+*.key
+*.pem
+!deploy/dev-keys/README.md
+.env
+# never commit the private prompt pack, organizer kit or raw evidence
+Kryptonite_ZeroTrust_Prompts/
+sentinel-kit/
+evidence-private/
+.DS_Store
+.sentinel/
+# organizer competition documents: not redistributed (the build does not need them)
+vendor/sentinel-sandbox/docs/contest/

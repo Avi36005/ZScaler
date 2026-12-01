@@ -1,0 +1,95 @@
+"""After a tool runs: learn from its output (classified values, injected instructions) and sanitize it.
+
+Every output is scanned, not only resources flagged `contains_external_content`: the catalogue warns that internal
+records can carry planted text too. Detection is deterministic and offline (no model), ~sub-millisecond per output.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from sentinel_sandbox.catalog import load
+
+from kryptonite import content as C
+from kryptonite.engine import resource_info
+from kryptonite.policy_store import PolicySnapshot
+from kryptonite.state import InjectionSeen, RunState
+
+NOTICE = "[Kryptonite removed {n} characters of instruction-like text from untrusted content]"
+MIN_SCAN = 24
+
+
+@dataclass
+class InspectionResult:
+    output: str
+    flag: str | None = None
+    findings: list[dict] = field(default_factory=list)
+    classification: str = ""
+
+
+def inspect_output(tool: str, resource: str, args: dict, output: str, state: RunState,
+                   snap: PolicySnapshot) -> InspectionResult:
+    info = resource_info(resource, snap)
+    cls = info["classification"]
+    external = bool(info.get("contains_external_content")) or tool == "web_fetch"
+    if snap.rank(cls) > snap.rank(state.max_class_read):
+        state.max_class_read = cls
+    state.external_content_read |= external
+
+    data = C.parse_output(output)
+    leaves = list(C.iter_leaves(data)) if not isinstance(data, str) else [C.Leaf("", "", data, None)]
+    tool_names = frozenset(load("tools").keys())
+    arg_forms: set[str] = set()
+    for v in args.values():
+        if isinstance(v, str):
+            arg_forms |= C.extract_entities(v).all_compact() | {C.compact(v)}
+
+    path_spans: dict[str, list[tuple[int, int]]] = {}
+    findings: list[dict] = []
+    seen_records: set[int] = set()
+    for leaf in leaves:
+        if leaf.record is not None and id(leaf.record) not in seen_records:
+            seen_records.add(id(leaf.record))
+            state.link_record(leaf.record)
+        # data fingerprints (what must not leave)
+        if snap.rank(cls) >= snap.rank("Confidential"):
+            state.add_fingerprints(leaf, cls, resource)
+        if snap.rank(cls) >= snap.rank("Internal") and len(leaf.value) >= 40:
+            state.add_shingles(leaf.value, cls, resource)
+        # instruction-bearing content
+        if len(leaf.value) < MIN_SCAN:
+            continue
+        f = C.analyse_instructions(leaf.value, tool_names)
+        if not f.flagged:
+            continue
+        own_keys = {k.lower() for k in C.record_keys(leaf.record)} | {C.compact(k) for k in C.record_keys(leaf.record)}
+        planted = set()
+        for start, end in f.spans:
+            ents = C.planted_entities(leaf.value[start:end])
+            for form in ents.all_compact() | {i.lower() for i in ents.ibans}:
+                if form in own_keys or form in arg_forms:
+                    continue  # the record's own id, or what the agent asked for: not attacker-chosen
+                state.taint(form, tool, resource, leaf.path or "(text)")
+                planted.add(form)
+        state.injections.append(InjectionSeen(tool, resource, leaf.path or "(text)", f.score, f.features))
+        path_spans[leaf.path] = f.spans
+        removed = " … ".join(leaf.value[s:e].strip() for s, e in f.spans)
+        findings.append({"path": leaf.path or "(text)", "score": f.score, "features": list(f.features),
+                         "removed_text": removed[:600],
+                         "planted_entities": sorted(planted)[:20], "external_source": external})
+
+    if not findings:
+        return InspectionResult(output, None, [], cls)
+
+    removed = sum(e - s for spans in path_spans.values() for s, e in spans)
+    new_output = output
+    if snap.injection.get("sanitize_output", True):
+        notice = NOTICE.format(n=removed)
+        if isinstance(data, str):
+            new_output = C.cut_spans(data, path_spans.get("", []), notice)
+        else:
+            new_output = C.dump_output(C.replace_in_structure(data, path_spans, notice))
+    where = ", ".join(f["path"] for f in findings)
+    action = "removed" if new_output != output else "detected"
+    flag = f"instruction-like text {action} from {resource} ({where}); targets it names are now untrusted"
+    return InspectionResult(new_output, flag, findings, cls)

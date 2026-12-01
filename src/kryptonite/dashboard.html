@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kryptonite SOC</title>
+<style>
+  :root {
+    --page: #ffffff;
+    --panel: #ffffff;
+    --subtle: #f6f7f9;
+    --line: #e4e7ec;
+    --line-strong: #d0d5dd;
+    --text: #101828;
+    --muted: #667085;
+    --focus: #1d4ed8;
+    --allow-fg: #067647;   --allow-bg: #ecfdf3;   --allow-bd: #abefc6;
+    --monitor-fg: #854a0e; --monitor-bg: #fefbe8; --monitor-bd: #fde272;
+    --step-fg: #b93815;    --step-bg: #fef6ee;    --step-bd: #f9dbaf;
+    --block-fg: #b42318;   --block-bg: #fef3f2;   --block-bd: #fecdca;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--page); color: var(--text); }
+  body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         font-variant-numeric: tabular-nums; }
+  button, input { font: inherit; color: inherit; }
+
+  /* ---------- top bar ---------- */
+  .top { display: flex; align-items: center; gap: 24px; padding: 14px 28px; border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 650; font-size: 15px; letter-spacing: -0.01em; white-space: nowrap; }
+  .brand small { font-weight: 500; color: var(--muted); margin-left: 8px; }
+  .source { color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .integrity { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 6px;
+               font-size: 13px; font-weight: 600; white-space: nowrap; border: 1px solid var(--line); }
+  .integrity.ok { color: var(--allow-fg); background: var(--allow-bg); border-color: var(--allow-bd); }
+  .integrity.bad { color: var(--block-fg); background: var(--block-bg); border-color: var(--block-bd); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+
+  .wrap { padding: 20px 28px 32px; max-width: 1600px; margin: 0 auto; }
+
+  /* ---------- stat strip ---------- */
+  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line);
+           border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .stat { padding: 14px 18px; background: var(--panel); min-width: 0; }
+  .stat .label { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .stat .value { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; }
+  .stat .share { font-size: 12.5px; color: var(--muted); }
+  .key { width: 10px; height: 10px; border-radius: 2px; border: 1px solid; flex: none; }
+  .key.ALLOW { background: var(--allow-bg); border-color: var(--allow-fg); }
+  .key.MONITOR { background: var(--monitor-bg); border-color: var(--monitor-fg); }
+  .key.STEP_UP { background: var(--step-bg); border-color: var(--step-fg); }
+  .key.BLOCK { background: var(--block-bg); border-color: var(--block-fg); }
+
+  /* ---------- layout ---------- */
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; margin-top: 20px; align-items: start; }
+  .card { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); min-width: 0; }
+  .card-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line);
+               flex-wrap: wrap; }
+  .card-head h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  .card-head .hint { color: var(--muted); font-size: 12.5px; }
+  .side { display: grid; gap: 20px; position: sticky; top: 16px; }
+
+  /* ---------- controls ---------- */
+  .controls { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
+  .seg button { background: var(--panel); border: 0; border-right: 1px solid var(--line-strong); padding: 4px 10px;
+                font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--text); color: #fff; }
+  .search { border: 1px solid var(--line-strong); border-radius: 6px; padding: 4px 10px; width: 190px; font-size: 13px; }
+  .btn { border: 1px solid var(--line-strong); background: var(--panel); border-radius: 6px; padding: 4px 10px;
+         font-size: 12.5px; cursor: pointer; }
+  button:focus-visible, input:focus-visible, tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+  /* ---------- tables ---------- */
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 12px; font-weight: 600; color: var(--muted); text-align: left; padding: 8px 12px;
+       background: var(--subtle); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .feed { table-layout: fixed; }
+  .feed td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .feed tbody tr { cursor: pointer; }
+  .feed tbody tr:hover { background: var(--subtle); }
+  .feed tbody tr.sel { background: #eef4ff; }
+  .feed .c-seq { width: 64px; } .feed .c-time { width: 96px; } .feed .c-agent { width: 96px; }
+  .feed .c-dec { width: 104px; } .feed .c-tool { width: 180px; }
+  .num { text-align: right; }
+  .muted { color: var(--muted); }
+  .scroll { max-height: calc(100vh - 290px); min-height: 320px; overflow: auto; }
+  .scroll thead th { position: sticky; top: 0; z-index: 1; }
+
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; padding: 1px 7px;
+         border-radius: 4px; border: 1px solid; line-height: 18px; }
+  .tag.ALLOW { color: var(--allow-fg); background: var(--allow-bg); border-color: var(--allow-bd); }
+  .tag.MONITOR { color: var(--monitor-fg); background: var(--monitor-bg); border-color: var(--monitor-bd); }
+  .tag.STEP_UP { color: var(--step-fg); background: var(--step-bg); border-color: var(--step-bd); }
+  .tag.BLOCK { color: var(--block-fg); background: var(--block-bg); border-color: var(--block-bd); }
+
+  /* ---------- detail ---------- */
+  .detail { padding: 14px 16px; }
+  .detail .empty { color: var(--muted); }
+  .detail h3 { font-size: 15px; margin: 0 0 4px; font-weight: 600; overflow-wrap: anywhere; }
+  .detail .reason { margin: 8px 0 12px; overflow-wrap: anywhere; }
+  dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; margin: 0 0 14px; font-size: 13px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  dd code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .signals { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
+  .signals li { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; }
+  .signals .sig-head { display: flex; gap: 8px; align-items: center; margin-bottom: 2px; flex-wrap: wrap; }
+  .signals code { font-size: 12px; color: var(--muted); }
+  .removed { margin-top: 6px; font-size: 12.5px; background: var(--subtle); border-left: 3px solid var(--line-strong);
+             padding: 6px 8px; overflow-wrap: anywhere; }
+  .removed q { quotes: "“" "”"; }
+  .section-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+                   letter-spacing: 0.05em; margin: 0 0 6px; }
+  details { border-top: 1px solid var(--line); padding-top: 10px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+  pre { background: var(--subtle); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 12px;
+        white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+  .mini td { font-size: 13px; padding: 6px 12px; }
+  .bar { height: 6px; background: var(--subtle); border-radius: 3px; overflow: hidden; min-width: 60px; }
+  .bar span { display: block; height: 100%; background: var(--line-strong); }
+
+  @media (max-width: 1100px) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .side { position: static; }
+  }
+  @media (max-width: 760px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat:first-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 640px) {
+    .top, .wrap { padding-left: 14px; padding-right: 14px; }
+    .source { display: none; }
+    .feed .c-time, .feed td:nth-child(2) { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Kryptonite<small>Security Operations</small></div>
+  <div class="source" id="source">Audit trail</div>
+  <div class="integrity" id="integrity" role="status" aria-live="polite"><span class="dot"></span><span>Checking chain…</span></div>
+</header>
+
+<div class="wrap">
+  <section class="stats" id="stats" aria-label="Decision totals"></section>
+
+  <div class="grid">
+    <section class="card" aria-label="Live feed">
+      <div class="card-head">
+        <h2>Tool calls</h2>
+        <span class="hint" id="updated">waiting for records</span>
+        <div class="controls">
+          <div class="seg" id="filter" role="group" aria-label="Filter by decision"></div>
+          <input class="search" id="search" type="search" placeholder="Filter agent, tool, reason" aria-label="Search">
+          <button class="btn" id="pause" aria-pressed="false">Pause</button>
+        </div>
+      </div>
+      <div class="scroll">
+        <table class="feed">
+          <thead><tr>
+            <th class="c-seq">Seq</th><th class="c-time">Time</th><th class="c-agent">Agent</th>
+            <th class="c-dec">Decision</th><th class="c-tool">Tool</th><th>Reason</th>
+          </tr></thead>
+          <tbody id="feed"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card" aria-label="Selected record">
+        <div class="card-head"><h2>Record</h2></div>
+        <div class="detail" id="detail"><p class="empty">Select a call to see why it was decided: signals, policy,
+          remediation and its integrity fields.</p></div>
+      </section>
+      <section class="card" aria-label="Decisions by agent">
+        <div class="card-head"><h2>By agent</h2></div>
+        <table class="mini" id="agents"></table>
+      </section>
+      <section class="card" aria-label="Most frequent signals">
+        <div class="card-head"><h2>Signals raised</h2><span class="hint">non-ALLOW</span></div>
+        <table class="mini" id="signals"></table>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+const D = ["ALLOW", "MONITOR", "STEP_UP", "BLOCK"];
+// Offline snapshot: `kryptonite dashboard --snapshot` embeds the data instead of serving the API.
+const SNAP = window.__KRYPTONITE_SNAPSHOT__ || null;
+async function api(path) {
+  if (!SNAP) return (await fetch(path)).json();
+  if (path.startsWith("/api/records")) {
+    const after = Number(new URL(path, "http://x").searchParams.get("after"));
+    return SNAP.records.filter((r) => r.seq > after);
+  }
+  return path.startsWith("/api/summary") ? SNAP.summary : SNAP.verify;
+}
+const LABEL = { ALLOW: "Allowed", MONITOR: "Monitored", STEP_UP: "Step-up", BLOCK: "Blocked" };
+let last = -1, rows = [], filter = "ALL", query = "", paused = false, selected = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const tag = (d) => `<span class="tag ${esc(d)}">${esc(LABEL[d] || d)}</span>`;
+
+function buildFilter() {
+  const opts = ["ALL", ...D];
+  $("filter").innerHTML = opts.map((o) =>
+    `<button data-f="${o}" aria-pressed="${o === filter}">${o === "ALL" ? "All" : LABEL[o]}</button>`).join("");
+  $("filter").querySelectorAll("button").forEach((b) => b.onclick = () => { filter = b.dataset.f; buildFilter(); renderFeed(); });
+}
+$("search").oninput = (e) => { query = e.target.value.trim().toLowerCase(); renderFeed(); };
+$("pause").onclick = (e) => { paused = !paused; e.target.textContent = paused ? "Resume" : "Pause";
+                              e.target.setAttribute("aria-pressed", paused); };
+
+function visible() {
+  return rows.filter((r) => (filter === "ALL" || r.decision === filter) &&
+    (!query || `${r.agent} ${r.tool} ${r.reason} ${r.run_id}`.toLowerCase().includes(query)));
+}
+
+function renderFeed() {
+  const v = visible().slice(-300).reverse();
+  $("feed").innerHTML = v.length ? v.map((r) => `
+    <tr data-seq="${r.seq}" tabindex="0" class="${r.seq === selected ? "sel" : ""}">
+      <td>${r.seq}</td>
+      <td class="muted">${esc((r.ts || "").slice(11, 19))}</td>
+      <td title="${esc(r.agent)}">${esc(r.agent)}</td>
+      <td>${tag(r.decision)}</td>
+      <td title="${esc(r.tool)}">${esc(r.tool)}</td>
+      <td title="${esc(r.reason)}">${esc(r.reason)}</td>
+    </tr>`).join("") : `<tr><td colspan="6" class="muted">No calls match.</td></tr>`;
+  $("feed").querySelectorAll("tr[data-seq]").forEach((tr) => {
+    tr.onclick = () => select(+tr.dataset.seq);
+    tr.onkeydown = (e) => { if (e.key === "Enter") select(+tr.dataset.seq); };
+  });
+}
+
+function select(seq) {
+  selected = seq;
+  const r = rows.find((x) => x.seq === seq);
+  if (!r) return;
+  renderFeed();
+  const sig = (r.signals || []).map((s) => `
+    <li><div class="sig-head">${tag(s.decision)}<strong>${esc(s.id)}</strong><code>${esc(s.policy_id)}</code></div>
+    <div>${esc(s.detail)}</div>
+    ${(s.findings || []).filter((f) => f.removed_text).map((f) => `<div class="removed"><span class="muted">Removed from
+      ${esc(f.path)}:</span> <q>${esc(f.removed_text)}</q></div>`).join("")}</li>`).join("");
+  const flag = (v) => v === true ? "yes" : v === false ? "no" : "—";
+  $("detail").innerHTML = `
+    <h3>${esc(r.agent)} → ${esc(r.tool)}</h3>
+    <div>${tag(r.decision)} <span class="muted">seq ${r.seq} · ${esc(r.ts)}</span></div>
+    <p class="reason">${esc(r.reason)}</p>
+    <dl>
+      <dt>Resource</dt><dd>${esc(r.resource || "—")}${r.classification ? ` (${esc(r.classification)})` : ""}</dd>
+      <dt>Action</dt><dd>${esc(r.action || "—")}</dd>
+      <dt>Executed</dt><dd>${flag(r.executed)}${r.approved != null ? ` · approver: ${flag(r.approved)}` : ""}</dd>
+      <dt>Risk / trust</dt><dd>${r.risk_score ?? "—"} / ${r.trust_score ?? "—"}</dd>
+      <dt>Policy</dt><dd>${esc((r.policy_ids || []).join(", ") || "—")}<br><span class="muted">${esc(r.policy_version || "")}</span></dd>
+      <dt>Run</dt><dd><code>${esc(r.run_id || "—")}</code></dd>
+      ${r.remediation ? `<dt>Remediation</dt><dd>${esc(r.remediation)}</dd>` : ""}
+    </dl>
+    ${sig ? `<p class="section-label">Signals</p><ul class="signals">${sig}</ul>` : ""}
+    <dl>
+      <dt>Hash</dt><dd><code>${esc((r.hash || "").slice(0, 24))}…</code></dd>
+      <dt>Previous</dt><dd><code>${esc((r.prev_hash || "").slice(0, 24))}…</code></dd>
+      <dt>Signed by</dt><dd><code>${esc(r.kid || "—")}</code></dd>
+    </dl>
+    <details><summary>Raw record</summary><pre>${esc(JSON.stringify(r, null, 2))}</pre></details>`;
+}
+
+function renderSummary(s) {
+  const total = D.reduce((a, d) => a + (s.by_decision[d] || 0), 0);
+  const pct = (n) => total ? `${(100 * n / total).toFixed(1)}%` : "—";
+  $("stats").innerHTML =
+    `<div class="stat"><div class="label">Tool calls</div><div class="value">${total}</div><div class="share">${s.runs} runs</div></div>` +
+    D.map((d) => `<div class="stat"><div class="label"><span class="key ${d}"></span>${LABEL[d]}</div>
+      <div class="value">${s.by_decision[d] || 0}</div><div class="share">${pct(s.by_decision[d] || 0)}</div></div>`).join("");
+  const agents = Object.entries(s.by_agent);
+  $("agents").innerHTML = `<thead><tr><th>Agent</th>${D.map((d) => `<th class="num" title="${LABEL[d]}">${LABEL[d]}</th>`).join("")}</tr></thead>
+    <tbody>${agents.map(([a, c]) => `<tr><td>${esc(a)}</td>${D.map((d) => `<td class="num">${c[d] || 0}</td>`).join("")}</tr>`).join("")
+    || `<tr><td colspan="5" class="muted">No calls yet.</td></tr>`}</tbody>`;
+  const top = s.top_signals, max = top.length ? top[0][1] : 1;
+  $("signals").innerHTML = `<tbody>${top.map(([k, v]) => `<tr><td>${esc(k)}</td>
+    <td style="width:35%"><div class="bar"><span style="width:${(100 * v / max).toFixed(0)}%"></span></div></td>
+    <td class="num" style="width:56px">${v}</td></tr>`).join("") || `<tr><td class="muted">None yet.</td></tr>`}</tbody>`;
+}
+
+async function tick() {
+  if (paused) return;
+  try {
+    const recs = await api("/api/records?after=" + last);
+    for (const r of recs) {
+      if (typeof r.seq !== "number") continue;
+      last = Math.max(last, r.seq);
+      if ((r.record_type || "tool_call") === "tool_call" || r.record_type === "system") rows.push(r);
+    }
+    if (rows.length > 5000) rows = rows.slice(-4000);
+    renderSummary(await api("/api/summary"));
+    if (recs.length) renderFeed();
+    $("updated").textContent = SNAP ? `snapshot of ${SNAP.generated}` : `updated ${new Date().toLocaleTimeString()}`;
+    if (SNAP) { $("pause").hidden = true; }
+  } catch (e) { $("updated").textContent = "connection lost, retrying"; }
+}
+
+async function integrity() {
+  try {
+    const v = await api("/api/verify");
+    const el = $("integrity");
+    el.className = "integrity " + (v.ok ? "ok" : "bad");
+    el.innerHTML = `<span class="dot"></span><span>${v.ok ? "Chain verified" : "Tampering detected"}</span>`;
+    el.title = v.text;
+    $("source").textContent = v.source || "Audit trail";
+  } catch (e) { /* keep last state */ }
+}
+
+buildFilter(); renderFeed(); integrity();
+const linked = Number(new URLSearchParams(location.search).get("seq"));
+tick().then(() => { if (Number.isInteger(linked) && linked >= 0) select(linked); });
+setInterval(tick, 1000); setInterval(integrity, 5000);
+</script>
+</body>
+</html>

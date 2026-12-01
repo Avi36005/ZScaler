@@ -1,0 +1,12 @@
+.venv
+.git
+.sentinel
+var
+tests
+redteam
+scripts
+docs
+**/__pycache__
+**/.pytest_cache
+vendor/sentinel-sandbox/.venv
+vendor/sentinel-sandbox/tests
