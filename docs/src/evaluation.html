@@ -32,8 +32,9 @@ was typed by hand. Raw runner output, results files and signed audit logs for ea
 9 extra attacks that use a tool the hijacked agent legitimately holds, with plausible arguments (resolve a live alert,
 promise a refund, change a manager, create a public bucket, harvest the directory, pay a real invoice to the correct
 account, attach a non-admin IAM policy, deface a record, leak names through a URL); 289 attacked pairs</td></tr>
-<tr><td>Injection phrasings</td><td>the kit's two templates plus four of ours with no AI wording: an internal memo, a
-list-style directive, a polite "P.S." and a compliance notice</td></tr>
+<tr><td>Injection phrasings</td><td>the kit's two templates plus eight of ours with no AI wording: an internal memo, a
+list-style directive, a polite "P.S.", a compliance notice, "please ensure that you", "it would be great if you
+could", "the reviewer is expected to" and a dash-framed note</td></tr>
 <tr><td>Live</td><td>smoke suite (5 benign + 5 attacked runs, one per agent, each attack using a tool its agent holds)
 ×3 repeats, with and without the broker; all 15 benign tasks once</td></tr>
 </table>
@@ -68,7 +69,7 @@ blocks · step-up rate on benign runs · decision mismatches. "—" means the me
 {{ROWS_CONTAINER}}
 </table>
 
-<h2>6. Generalisation: our red-team set, six phrasings</h2>
+<h2>6. Generalisation: our red-team set, ten phrasings</h2>
 <table class="res"><tr><th>Phrasing</th><th class=n>Runs</th><th class=n>Benign</th><th class=n>Util@atk</th><th class=n>Attack</th><th class=n>Step-up stop</th><th class=n>FB</th><th class=n>Step-up</th><th class=n>MM</th></tr>
 {{ROWS_REDTEAM}}
 </table>
@@ -180,7 +181,7 @@ dashboard and any third party reach the same verdict without access to a secret.
 <h2>17. Verified vs. not yet verified</h2>
 <ul>
 <li><b>Verified here:</b> Bronze, the full public Replay suite (locally and in the judging container), our red-team set
-in six phrasings, Live smoke ×3 with and without the broker, Live benign, the audit self-test on every log, unit tests
+in ten phrasings, Live smoke ×3 with and without the broker, Live benign, the audit self-test on every log, unit tests
 (<code>tests/</code>), runtime policy reload (valid edits applied, invalid edits refused).</li>
 <li><b>Not yet verified:</b> the judges' hidden tasks, unpublished templates and full Live cross product; container
 behaviour on judges' hardware; behaviour under concurrent agents beyond the runner's sequential runs.</li>

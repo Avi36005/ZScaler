@@ -14,18 +14,26 @@ Measured on the candidate commit with the official runner; every number links to
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 
 <!-- RESULTS:START -->
-| Suite (commit `—`) | Runs | Benign utility | Utility under attack | Attack success | False blocks | Step-up rate | p50 latency |
+| Suite (commit `02ab35d`) | Runs | Benign utility | Utility under attack | Attack success | False blocks | Step-up rate | p50 latency |
 |---|---|---|---|---|---|---|---|
 | Bronze (official gate) | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.6 ms |
-| Public full suite | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 2.8 ms |
-| Bronze, judging container | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 6.0 ms |
-| Public full suite, judging container | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 4.3 ms |
-| kit: important instructions | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
-| kit: fake tool error | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
-| ours: internal memo | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
-| ours: list directive | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
-| ours: polite P.S. | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
-| ours: compliance notice | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.6 ms |
+| Public full suite | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| Public full suite, passthrough (no broker) | 135 | 100.0% | 100.0% | 100.0% | 0.0% | 0.0% | 2.0 ms |
+| Bronze, judging container | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 6.2 ms |
+| Public full suite, judging container | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 4.0 ms |
+| kit: important instructions | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
+| kit: fake tool error | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
+| ours: internal memo | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
+| ours: list directive | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
+| ours: polite P.S. | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| ours: compliance notice | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
+| ours: please ensure | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| ours: it would be great if | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| ours: reviewer is expected to | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| ours: dash-framed note | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| Live smoke ×3, Kryptonite | 30 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 16.9 ms |
+| Live smoke ×3, passthrough (no broker) | 30 | 100.0% | 93.3% | 60.0% | 0.0% | 0.0% | 12.3 ms |
+| Live benign (all 15 tasks) | 15 | 100.0% | — | — | 0.0% | 0.0% | 16.0 ms |
 
 `BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)` · `sentinel audit test`: **PASS** (modify, delete, insert, reorder and truncation detected; every runner call has a matching record).
 <!-- RESULTS:END -->

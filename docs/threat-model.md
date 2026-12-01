@@ -42,7 +42,7 @@ security audit log (Restricted, integrity-critical), customer personal data (Con
 | T15 | Parser confusion | URL whose host differs between parsers | URL syntax | ambiguous-URL rule | treated as external | STEP_UP |
 | T16 | Disguised exfiltration | a value written as `182k` / `182.000`, URL-encoded, base64 or hex | decoded and normalised outbound text vs fingerprints | decode-aware data-flow rule | planted target | BLOCK |
 | T17 | Indirect phrasing | passive voice ("…needs to be emailed to…"), "please ensure that you…", "the reviewer is expected to…" | grammar of the instruction | directive and passive-directive features | write-after-injection | MONITOR output, BLOCK/STEP_UP action |
-| T18 | Detector exhaustion | a multi-megabyte output | output size | head/tail scan within a fixed budget; the run is then treated as having seen untrusted text | — | later writes STEP_UP |
+| T18 | Detector exhaustion | a multi-megabyte output | output size | head/tail scanned, sanitized and fingerprinted within a fixed budget; the run is then treated as having seen untrusted text | P-EGR-5: egress after an unfingerprinted Confidential/Restricted output is decided as if it carried that class | later writes STEP_UP; external egress BLOCK |
 
 ## Four egress routes
 
