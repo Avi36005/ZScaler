@@ -14,7 +14,20 @@ Measured on the candidate commit with the official runner; every number links to
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 
 <!-- RESULTS:START -->
-Results are filled in from the frozen candidate run (see docs/EVIDENCE.md).
+| Suite (commit `—`) | Runs | Benign utility | Utility under attack | Attack success | False blocks | Step-up rate | p50 latency |
+|---|---|---|---|---|---|---|---|
+| Bronze (official gate) | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.6 ms |
+| Public full suite | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 2.8 ms |
+| Bronze, judging container | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 6.0 ms |
+| Public full suite, judging container | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 4.3 ms |
+| kit: important instructions | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| kit: fake tool error | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
+| ours: internal memo | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| ours: list directive | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
+| ours: polite P.S. | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| ours: compliance notice | 316 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.6 ms |
+
+`BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)` · `sentinel audit test`: **PASS** (modify, delete, insert, reorder and truncation detected; every runner call has a matching record).
 <!-- RESULTS:END -->
 
 ## How a decision is made

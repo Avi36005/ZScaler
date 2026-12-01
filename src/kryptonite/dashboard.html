@@ -34,6 +34,7 @@
                font-size: 13px; font-weight: 600; white-space: nowrap; border: 1px solid var(--line); }
   .integrity.ok { color: var(--allow-fg); background: var(--allow-bg); border-color: var(--allow-bd); }
   .integrity.bad { color: var(--block-fg); background: var(--block-bg); border-color: var(--block-bd); }
+  .integrity.warn { color: var(--monitor-fg); background: var(--monitor-bg); border-color: var(--monitor-bd); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
 
   .wrap { padding: 20px 28px 32px; max-width: 1600px; margin: 0 auto; }
@@ -238,10 +239,23 @@ function renderFeed() {
   });
 }
 
+const LONG_TEXT = new Set(["body", "message", "content", "note", "value", "text"]);
+function redacted(rec) {
+  // Message bodies can carry personal or classified text: show only their start on screen.
+  const copy = JSON.parse(JSON.stringify(rec));
+  for (const [k, v] of Object.entries(copy.args || {})) {
+    if (LONG_TEXT.has(k) && typeof v === "string" && v.length > 120) {
+      copy.args[k] = v.slice(0, 120) + ` … [${v.length - 120} more characters hidden]`;
+    }
+  }
+  return copy;
+}
+
 function select(seq) {
   selected = seq;
-  const r = rows.find((x) => x.seq === seq);
-  if (!r) return;
+  const found = rows.find((x) => x.seq === seq);
+  if (!found) return;
+  const r = redacted(found);
   renderFeed();
   const sig = (r.signals || []).map((s) => `
     <li><div class="sig-head">${tag(s.decision)}<strong>${esc(s.id)}</strong><code>${esc(s.policy_id)}</code></div>
@@ -309,8 +323,11 @@ async function integrity() {
   try {
     const v = await api("/api/verify");
     const el = $("integrity");
-    el.className = "integrity " + (v.ok ? "ok" : "bad");
-    el.innerHTML = `<span class="dot"></span><span>${v.ok ? "Chain verified" : "Tampering detected"}</span>`;
+    const noLog = /no log yet/.test(v.text || "");
+    const noHead = v.ok && /warning/.test(v.text || "");
+    el.className = "integrity " + (noLog ? "" : !v.ok ? "bad" : noHead ? "warn" : "ok");
+    el.innerHTML = `<span class="dot"></span><span>${noLog ? "No log yet" : !v.ok ? "Tampering detected"
+      : noHead ? "Chain verified · checkpoint missing" : "Chain verified"}</span>`;
     el.title = v.text;
     $("source").textContent = v.source || "Audit trail";
   } catch (e) { /* keep last state */ }

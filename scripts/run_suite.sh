@@ -41,7 +41,7 @@ APPROVER_PORT=${APPROVER_PORT:-$((TOOLS_PORT + 2))}
 cleanup() { kill ${BROKER_PID:-} ${TOOLS_PID:-} 2>/dev/null || true; wait 2>/dev/null || true; }
 trap cleanup EXIT
 
-uv run --no-sync sentinel tools --port "$TOOLS_PORT" --admin-port "$ADMIN_PORT" --approver-port "$APPROVER_PORT" ${HM[@]+"${HM[@]}"} > "$out/tools.log" 2>&1 &
+uv run --no-sync sentinel tools --port "$TOOLS_PORT" --admin-port "$ADMIN_PORT" --approver-port "$APPROVER_PORT" ${APPROVER_MODE:+--approver-mode "$APPROVER_MODE"} ${HM[@]+"${HM[@]}"} > "$out/tools.log" 2>&1 &
 TOOLS_PID=$!
 # BROKER_SPEC="--example passthrough" measures the kit's unprotected baseline the same way.
 # shellcheck disable=SC2086

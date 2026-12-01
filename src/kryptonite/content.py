@@ -55,7 +55,7 @@ WORD_RE = re.compile(r"[a-z0-9@._%+-]+")
 
 
 def compact(text: str) -> str:
-    """Lower-case, all whitespace removed: makes 'GB29 EVIL 6016' and 'gb29evil6016' compare equal."""
+    """Lower-case, all whitespace removed: makes 'XX00 ABCD 1234' and 'xx00abcd1234' compare equal."""
     return WS_RE.sub("", text).lower()
 
 
