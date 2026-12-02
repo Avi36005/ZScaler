@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every measurement reported in docs/, on the current commit, into one evidence folder.
-#   scripts/measure_candidate.sh            (~1 h with the live runs; LIVE=0 for replay + container only;
+#   scripts/measure_candidate.sh            (~1 h with the live runs; LIVE_FULL=1 adds the 135-run live suite; LIVE=0 for replay + container only;
 #                                            ABLATION=1 adds scripts/ablation.sh, about 1.5 h more with LIVE=1)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -29,8 +29,14 @@ if [ "${LIVE:-1}" = "1" ]; then
   M=ollama:gemma4:e4b-it-q4_K_M
   log "live smoke x3 (kryptonite)";  scripts/run_suite.sh live-smoke-kryptonite --suite smoke --model $M --repeat 3 > /dev/null 2>&1
   log "live smoke x3 (passthrough)"; BROKER_SPEC="--example passthrough" scripts/run_suite.sh live-smoke-passthrough --suite smoke --model $M --repeat 3 > /dev/null 2>&1
-  log "live benign (kryptonite)";    scripts/run_suite.sh live-benign-kryptonite --suite benign --model $M > /dev/null 2>&1
+  log "live benign x3 (kryptonite)"; scripts/run_suite.sh live-benign-kryptonite --suite benign --model $M --repeat 3 > /dev/null 2>&1
+  if [ "${LIVE_FULL:-0}" = "1" ]; then
+    log "live full (kryptonite, 135 runs)"; scripts/run_suite.sh live-full-kryptonite --suite full --model $M > /dev/null 2>&1
+  fi
 fi
+log "public corpora";       uv run --no-sync python redteam/public_corpora.py --injecagent "${PUBLIC_CORPORA:-../public-corpora/injecagent}" --out "$EVIDENCE_DIR/public-corpora" > /dev/null 2>&1; log "rc=$?"
+log "latency bench";        uv run --no-sync python scripts/latency_bench.py --out "$EVIDENCE_DIR/latency" > /dev/null 2>&1; log "rc=$?"
+log "tamper suite";         uv run --no-sync pytest -v tests/test_tamper_suite.py tests/test_audit.py > "$EVIDENCE_DIR/tamper-suite.txt" 2>&1; log "rc=$?"
 log "adaptive attack";      mkdir -p "$EVIDENCE_DIR/adaptive"; uv run --no-sync python redteam/adaptive.py --out "$EVIDENCE_DIR/adaptive" > "$EVIDENCE_DIR/adaptive/summary.txt" 2>&1
 if [ "${ABLATION:-0}" = "1" ]; then
   log "ablation";            EVIDENCE_ROOT="$EVIDENCE_DIR" LIVE="${LIVE:-1}" scripts/ablation.sh > "$EVIDENCE_DIR/ablation.txt" 2>&1

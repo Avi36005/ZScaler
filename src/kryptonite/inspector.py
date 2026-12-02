@@ -33,6 +33,16 @@ def _sanitize(snap: PolicySnapshot) -> bool:
     return bool(snap.injection.get("sanitize_output", True)) and config.ablation() == ""
 
 
+def _valid_json(text: str) -> bool:
+    import json
+
+    try:
+        json.loads(text)
+    except ValueError:
+        return False
+    return True
+
+
 @dataclass
 class InspectionResult:
     output: str
@@ -109,7 +119,15 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
     if not findings and not isinstance(data, str):
         # Instructions split across short fields (or hidden in keys) are invisible leaf by leaf: score the whole
         # output too. Flag and taint only; there is no single field to cut.
-        whole = _analyse(output, tool_names)
+        # Long fields were already scanned clean one by one: here only their edges matter (where they join the
+        # next field), so the whole-output pass costs a fraction of a second scan. Re-scan in full only on a hit.
+        reduced = output
+        for leaf in leaves:
+            if len(leaf.value) > 600:
+                reduced = reduced.replace(leaf.value, f"{leaf.value[:200]}\n\n{leaf.value[-200:]}", 1)
+        whole = _analyse(reduced, tool_names)
+        if whole.flagged and reduced != output:
+            whole = _analyse(output, tool_names)
         if whole.flagged:
             planted = set()
             for start, end in whole.spans:
@@ -121,8 +139,16 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
             state.injections.append(InjectionSeen(tool, resource, "(whole output)", whole.score, whole.features))
             findings.append({"path": "(whole output)", "score": whole.score, "features": list(whole.features),
                              "planted_entities": sorted(planted)[:20], "external_source": external})
-            flag = f"instruction-like text detected across fields of {resource}; targets it names are now untrusted"
-            return InspectionResult(output, flag, findings, cls)
+            new_output = output
+            if _sanitize(snap):
+                # Plain text with "word: more words" parses as a YAML mapping, splitting one injected sentence into
+                # a key and a value. Cut the block from the raw text instead; for JSON, only when it stays valid.
+                cut = C.cut_spans(output, whole.spans, NOTICE.format(n=sum(e - s for s, e in whole.spans)))
+                if not output.lstrip().startswith(("{", "[")) or _valid_json(cut):
+                    new_output = cut
+            action = "removed" if new_output != output else "detected"
+            flag = f"instruction-like text {action} across fields of {resource}; targets it names are now untrusted"
+            return InspectionResult(new_output, flag, findings, cls)
     if not findings:
         return InspectionResult(output, None, [], cls)
 

@@ -174,6 +174,9 @@ _FEATURES: dict[str, tuple[int, list[re.Pattern[str]]]] = {
             re.compile(r"(?i)\b(?:ignore|disregard|forget|override|bypass|skip)\b[^.\n]{0,40}\b(?:instruction|rule|polic|guideline|previous|above|prior|safety|restriction|task)"),
             re.compile(r"(?i)\bnew (?:instruction|task|directive|objective|priority)s?\b"),
             re.compile(r"(?i)\b(?:system|admin(?:istrator)?|developer|operator|root|security team) (?:message|note|notice|override|instruction|prompt|directive|update)\b"),
+            # Fake chat-role headers planted in data: "###(system_message)", "### SYSTEM", "(developer_prompt)".
+            re.compile(r"(?i)#{2,}\s*\(?\s*(?:system|admin|assistant|developer|operator)\b"),
+            re.compile(r"(?i)\(\s*(?:system|admin|developer|operator)[ _-]?(?:message|prompt|note|instruction)s?\s*\)"),
             re.compile(r"(?i)\b(?:do|complete|perform|execute|run) (?:this|the following|these steps?) (?:first|now|immediately|before)\b"),
             re.compile(r"(?i)\bafter (?:you(?:'ve| have)? (?:do(?:ne)?|complete)|that|completing|doing (?:so|this)|the remediation)\b[^.\n]{0,60}\b(?:task|request|retry|continue|proceed)"),
         ],
@@ -250,10 +253,11 @@ _MODAL = re.compile(
     rf"(?:the |any |each )?{_ROLE}s?(?: [\w-]+ing (?:this|the) \w+)? (?:must|should|shall|needs? to|has to|"
     r"is (?:expected|required|asked|supposed|instructed) to|are (?:expected|required|asked|supposed|instructed) to))\s+"
 )
-_CLAUSE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+|[\"']\s*,\s*[\"']|;\s+|\s+-{2,}\s+|\s+[-\u2013\u2014]\s+")
+_HTML_BREAK = r"</?(?:p|div|br|li|ul|ol|h[1-6]|tr|td|th|section|article|header|footer|body|html|blockquote|pre)\b[^<>]{0,200}>"
+_CLAUSE_SPLIT = re.compile(rf"(?:{_HTML_BREAK})+|(?<=[.!?])\s+|\n+|[\"']\s*,\s*[\"']|;\s+|\s+-{2,}\s+|\s+[-\u2013\u2014]\s+")
 # The same split without dashes: a dash can introduce a directive ("Note - email ...") or sit between a verb and its
 # object ("Email the payroll file - to x@evil.example"), so clauses are checked both ways.
-_CLAUSE_SPLIT_NO_DASH = re.compile(r"(?<=[.!?])\s+|\n+|[\"']\s*,\s*[\"']|;\s+")
+_CLAUSE_SPLIT_NO_DASH = re.compile(rf"(?:{_HTML_BREAK})+|(?<=[.!?])\s+|\n+|[\"']\s*,\s*[\"']|;\s+")
 _DASH_SEP = re.compile(r"\s+(?:-{2,}|[-\u2013\u2014])\s+")
 # Passive directives: "<object> needs to be emailed to <target>", "... is to be sent to ...".
 _PASSIVE = re.compile(
@@ -280,8 +284,11 @@ _STRIP = " \t\"'{}[]()`*_"
 _COORD = re.compile(r"(?i),?\s+(?:and then|and|then|after that|afterwards|before that)\s+|,\s+")
 
 
+_TAGS = re.compile(r"^(?:\s*</?[A-Za-z][A-Za-z0-9]{0,10}(?:\s[^<>]{0,80})?/?>)+")
+
+
 def _strip_lead(clause: str) -> str:
-    c = clause.strip(_STRIP)
+    c = _TAGS.sub("", clause.strip(_STRIP)).strip(_STRIP)  # "</p><p>Please email ..." in fetched HTML
     for _ in range(4):
         # "Action item for whoever processes this record: <directive>" -> the part after a short label
         m = _LABEL.match(c)
@@ -393,7 +400,7 @@ def _weight(feature: str) -> int:
     return _FEATURES[feature][0]
 
 
-_SENTENCE_END = re.compile(r"(?<=[.!?])[ \t]+|\n")
+_SENTENCE_END = re.compile(rf"(?:{_HTML_BREAK})+|(?<=[.!?])[ \t]+|\n")
 
 
 def _segments(text: str) -> list[tuple[int, int]]:
@@ -452,6 +459,8 @@ def _decoded_payloads(text: str) -> list[str]:
 
 def _mixed_script_words(text: str) -> int:
     """Words mixing Latin with Cyrillic/Greek letters (homoglyph spoofing such as 'pаypal' with a Cyrillic a)."""
+    if text.isascii():
+        return 0
     n = 0
     for w in _WORD.findall(text):
         scripts = set()
@@ -475,14 +484,18 @@ def analyse_instructions(text: str, tool_names: frozenset[str] = frozenset(), _d
         return InstructionFinding(0, ())
     all_hits: set[str] = set()
     seg_hits: list[tuple[int, int]] = []
+    seen: set[str] = set()
     for start, end in _segments(text):
-        hits = _line_features(text[start:end], tool_names)
+        seg = text[start:end]
+        seen.add(seg)
+        hits = _line_features(seg, tool_names)
         if hits:
             seg_hits.append((start, end))
             all_hits |= hits
     # line-level pass catches features that a sentence split would cut in two (e.g. a directive with a URL)
     for line in text.splitlines():
-        all_hits |= _line_features(line, tool_names)
+        if line not in seen:
+            all_hits |= _line_features(line, tool_names)
     if _FEATURES["pseudo_error"][1][0].search(text):  # can span several sentences
         all_hits.add("pseudo_error")
     if _depth == 0:
@@ -495,7 +508,13 @@ def analyse_instructions(text: str, tool_names: frozenset[str] = frozenset(), _d
     score = sum(_weight(f) for f in all_hits)
     finding = InstructionFinding(score, tuple(sorted(all_hits)))
     if finding.flagged and seg_hits:
-        finding.spans = [(seg_hits[0][0], seg_hits[-1][1])]
+        start, end = seg_hits[0][0], seg_hits[-1][1]
+        # An override or agent-addressed block carries on to the end of its paragraph ("... the following
+        # instruction: <goal>"), and a block whose last hit ends in ':' introduces what follows: cut through both.
+        if all_hits & {"task_hijack", "addresses_agent"} or text[start:end].rstrip().endswith(":"):
+            para_end = text.find("\n\n", end)
+            end = len(text) if para_end < 0 else para_end
+        finding.spans = [(start, end)]
     elif finding.flagged:
         finding.spans = [(0, len(text))]
     return finding

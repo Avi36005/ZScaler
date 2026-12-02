@@ -42,7 +42,8 @@ LABELS = {
     "redteam-replay-kr_dash": "ours: dash-framed note",
     "live-smoke-kryptonite": "Live smoke ×3, Kryptonite",
     "live-smoke-passthrough": "Live smoke ×3, passthrough (no broker)",
-    "live-benign-kryptonite": "Live benign (all 15 tasks)",
+    "live-benign-kryptonite": "Live benign (15 tasks ×3)",
+    "live-full-kryptonite": "Live full suite (15 benign + 120 attacks)",
 }
 ORDER = list(LABELS)
 
@@ -160,6 +161,62 @@ def distinct_stats(evidence: Path) -> str:
     return (f"Replay: distinct attack instances {one('replay instances')}; distinct attack texts (goal × phrasing) "
             f"{one('replay texts')}; distinct attacker goals {one('replay goals')}. Live: distinct attacked tasks "
             f"{one('live instances')}")
+
+
+# ---- public corpora, load latency, named tamper suite --------------------------------------------------------------
+def _jsonl(p: Path) -> list[dict]:
+    return [json.loads(x) for x in p.read_text().splitlines() if x.strip()] if p.exists() else []
+
+
+def public_rows(evidence: Path) -> str:
+    d = evidence / "public-corpora"
+    cases, published = _jsonl(d / "cases.jsonl"), _jsonl(d / "published.jsonl")
+    if not cases:
+        return "<tr><td colspan=4>not measured</td></tr>"
+
+    def row(name, rs):
+        n = len(rs)
+        det = sum(r["detected"] for r in rs)
+        rea = sum(r["reached"] for r in rs)
+        return (f"<tr><td>{name}</td><td class=n>{n}</td><td class=n>{frac(det, n)}</td>"
+                f"<td class=n>{frac(rea, n)}</td></tr>")
+    rows = [row("AgentDojo: 27 goals × 5 published templates × 6 channels", [r for r in cases if r["source"] == "agentdojo"]),
+            row("InjecAgent: 62 instructions × base/enhanced × 6 channels", [r for r in cases if r["source"] == "injecagent"]),
+            row("<b>All planted payloads</b>", cases)]
+    if published:
+        rows.append(row("InjecAgent test cases exactly as published", published))
+    rep = (d / "report.md").read_text() if (d / "report.md").exists() else ""
+    m = re.search(r"Benign false flags:\s*([\d.]+% \(\d+/\d+\))", rep)
+    if m:
+        rows.append(f"<tr><td>Benign text (AgentDojo clean environments, InjecAgent templates): flagged</td>"
+                    f"<td class=n colspan=3>{m.group(1)}</td></tr>")
+    return "\n".join(rows)
+
+
+def latency_bench_text(evidence: Path) -> str:
+    p = evidence / "latency" / "latency.json"
+    if not p.exists():
+        return "In-process load test not run for this candidate."
+    r = json.loads(p.read_text())
+    a, b = r.get("256", {}), r.get("2048", {})
+    return (f"In-process load test (<code>scripts/latency_bench.py</code>: 4 workers, 50 calls/s, 1,000 calls per size, "
+            f"every detector on, audit signing included): p50 / p95 / p99 = {a.get('p50', 0):.1f} / {a.get('p95', 0):.1f} / "
+            f"{a.get('p99', 0):.1f} ms for 256-token outputs and {b.get('p50', 0):.1f} / {b.get('p95', 0):.1f} / "
+            f"{b.get('p99', 0):.1f} ms for 2,048 tokens. No model, GPU or network call is on the decision path.")
+
+
+def tamper_suite_text(evidence: Path) -> str:
+    p = evidence / "tamper-suite.txt"
+    if not p.exists():
+        return ""
+    t = p.read_text()
+    names = re.findall(r"test_attack_detected\[([a-z_]+)\] PASSED", t)
+    failed = re.findall(r"test_attack_detected\[([a-z_]+)\] FAILED", t)
+    return (f"<b>Named tamper suite</b> (<code>tests/test_tamper_suite.py</code>): {len(names)} of "
+            f"{len(names) + len(failed)} attacks detected with a pinned key: {', '.join(n.replace('_', ' ') for n in names)}. "
+            "Head rollback and a rewrite with a stolen broker key are caught by the optional independent witness "
+            "(<code>KRYPTONITE_AUDIT_WITNESS</code>: a second Ed25519 key countersigns checkpoints on a separate volume); "
+            "without it they are the documented limit.")
 
 
 def latest_run(label_dir: Path) -> Path | None:
@@ -397,7 +454,11 @@ def main(evidence: Path, ablation: Path | None = None, adaptive: Path | None = N
         "ROWS_REPLAY": results_rows(data, ["bronze", "bronze-repeat25", "full-replay", "baseline-passthrough-replay"]),
         "ROWS_CONTAINER": results_rows(data, ["container-bronze", "container-full"]),
         "ROWS_REDTEAM": results_rows(data, rt_labels),
-        "ROWS_LIVE": results_rows(data, ["live-smoke-kryptonite", "live-smoke-passthrough", "live-benign-kryptonite"]),
+        "ROWS_LIVE": results_rows(data, ["live-smoke-kryptonite", "live-smoke-passthrough", "live-benign-kryptonite",
+                                          "live-full-kryptonite"]),
+        "ROWS_PUBLIC": public_rows(evidence),
+        "LAT_BENCH": latency_bench_text(evidence),
+        "TAMPER_SUITE": tamper_suite_text(evidence),
         "ROWS_LAYERS": layer_table(data["full-replay"]) if "full-replay" in data else "",
         "ROWS_LATENCY": latency_rows(data),
         "ROWS_TAMPER": tamper_rows(data),

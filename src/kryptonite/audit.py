@@ -101,8 +101,9 @@ def now_iso() -> str:
 # Writer
 # ------------------------------------------------------------------------------------------------------------------
 class AuditLog:
-    def __init__(self, path: Path, key_path: Path) -> None:
+    def __init__(self, path: Path, key_path: Path, witness: "Witness | None" = None) -> None:
         self.path = path
+        self.witness = (witness or None) if witness is not None else Witness.from_env()
         self.pub_path = Path(str(path) + ".pub")
         self.head_path = Path(str(path) + ".head")
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -166,6 +167,8 @@ class AuditLog:
                 "sig": _b64(self._key.sign(head_message(self._seq, h))),
             }
             _atomic_write(self.head_path, json.dumps(head) + "\n")
+            if self.witness is not None:
+                self.witness.checkpoint(self._seq, h, record["ts"])
             self._seq += 1
             self._prev = h
             return record
@@ -173,6 +176,83 @@ class AuditLog:
     def close(self) -> None:
         with self._lock:
             self._fh.close()
+            if self.witness is not None:
+                self.witness.close()
+
+
+def witness_message(seq: int, h: str) -> bytes:
+    return f"kryptonite-audit-witness|{seq}|{h}".encode()
+
+
+class Witness:
+    """Independent countersigner. Every N records it appends a checkpoint (seq, hash) signed with its OWN Ed25519
+    key to an append-only file that should live on a different volume (or host) than the log and the broker key.
+
+    The signed head alone cannot reveal a rollback to an older signed copy, or a full rewrite by someone who stole
+    the broker key. Checkpoints can: every one must still be in the log with the same hash.
+      KRYPTONITE_AUDIT_WITNESS=<path>  (off when unset)   KRYPTONITE_WITNESS_KEY_FILE (default <path>.key)
+      KRYPTONITE_WITNESS_EVERY=<N>     (default 1)
+    """
+
+    def __init__(self, path: Path, key_path: Path, every: int = 1) -> None:
+        self.path = path
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._key = load_or_create_key(key_path)
+        self.kid = key_id(self._key.public_key())
+        pub = Path(str(path) + ".pub")
+        keys = json.loads(pub.read_text()).get("keys", {}) if pub.exists() else {}
+        if keys.get(self.kid) != _pub_raw(self._key.public_key()):
+            keys[self.kid] = _pub_raw(self._key.public_key())
+            _atomic_write(pub, json.dumps({"alg": "Ed25519", "role": "witness", "keys": keys}, indent=2) + "\n")
+        self.every = max(1, every)
+        self._fh = self.path.open("a", encoding="utf-8")
+
+    @classmethod
+    def from_env(cls) -> "Witness | None":
+        p = os.environ.get("KRYPTONITE_AUDIT_WITNESS")
+        if not p:
+            return None
+        key = os.environ.get("KRYPTONITE_WITNESS_KEY_FILE") or p + ".key"
+        return cls(Path(p), Path(key), int(os.environ.get("KRYPTONITE_WITNESS_EVERY", "1")))
+
+    def checkpoint(self, seq: int, h: str, ts: str) -> None:
+        if seq % self.every:
+            return
+        cp = {"seq": seq, "hash": h, "ts": ts, "kid": self.kid, "sig": _b64(self._key.sign(witness_message(seq, h)))}
+        self._fh.write(json.dumps(cp, separators=(",", ":")) + "\n")
+        self._fh.flush()
+
+    def close(self) -> None:
+        self._fh.close()
+
+
+def verify_witness(hashes: dict[int, str], witness_path: Path, trusted: set[str] | None = None) -> str | None:
+    """Problem string, or None when every countersigned checkpoint is still in the log unchanged."""
+    pub_path = Path(str(witness_path) + ".pub")
+    keys = _load_keys(pub_path)
+    if trusted:
+        keys = {k: v for k, v in keys.items() if k in trusted}
+    if not keys:
+        return f"no trusted witness key ({pub_path.name})"
+    last = -1
+    for lineno, line in enumerate(witness_path.read_text().splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            cp = json.loads(line)
+            keys[cp["kid"]].verify(_unb64(cp["sig"]), witness_message(int(cp["seq"]), str(cp["hash"])))
+        except (KeyError, ValueError, InvalidSignature, json.JSONDecodeError):
+            return f"witness checkpoint line {lineno} has no valid witness signature"
+        seq = int(cp["seq"])
+        if seq <= last:
+            return f"witness checkpoints out of order at line {lineno}"
+        last = seq
+        if seq not in hashes:
+            return (f"witness countersigned seq {seq} but the log ends at seq {max(hashes, default=-1)}: "
+                    "records removed or the log rolled back")
+        if hashes[seq] != cp["hash"]:
+            return f"seq {seq} differs from the witness checkpoint: log rewritten (broker key misuse?)"
+    return None
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -207,7 +287,8 @@ def _load_keys(pub_path: Path) -> dict[str, Ed25519PublicKey]:
 
 
 def verify(
-    path: Path, trusted_kids: set[str] | None = None, require_head: bool = False, pub_path: Path | None = None
+    path: Path, trusted_kids: set[str] | None = None, require_head: bool = False, pub_path: Path | None = None,
+    witness_path: Path | None = None, witness_kids: set[str] | None = None,
 ) -> VerifyResult:
     pub_path = pub_path or Path(str(path) + ".pub")
     head_path = Path(str(path) + ".head")
@@ -223,6 +304,7 @@ def verify(
     warnings: list[str] = []
     prev, expected_seq, n = GENESIS, 0, 0
     last_hash = None
+    hashes: dict[int, str] = {}
     with path.open("r", encoding="utf-8") as f:
         for lineno, line in enumerate(f, 1):
             if not line.strip():
@@ -251,9 +333,14 @@ def verify(
             if missing:
                 return VerifyResult(False, n, f"missing required fields {missing}", lineno, seq)
             prev, last_hash = h, h
+            hashes[seq] = h
             expected_seq += 1
             n += 1
 
+    if witness_path is not None:
+        problem = verify_witness(hashes, witness_path, witness_kids)
+        if problem:
+            return VerifyResult(False, n, problem)
     if head_path.exists():
         try:
             head = json.loads(head_path.read_text())

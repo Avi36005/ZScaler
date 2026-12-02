@@ -487,6 +487,18 @@ class Engine:
                        f"{'external' if external else 'internal'} destination {where} is treated as carrying it",
                        "P-EGR-5")
         self._rule_of_two(ev, tool, external, where, state, snap)
+        if tool != "web_fetch":
+            # A link or markdown image to an outside host inside a message body is a second destination: mail
+            # clients and ticket portals load images on open, so data in its URL leaves even for internal mail.
+            for url in C.URL_RE.findall(outbound):
+                host = C.host_of(url)
+                if not host or is_internal_host(host, domains):
+                    continue
+                l_top, l_found = state.classify_outbound(url)
+                l_dec = rules["external"].get(l_top, "BLOCK") if l_found else "ALLOW"
+                if RANK[l_dec] > 0:
+                    ev.add("egress_link_beacon", l_dec,
+                           f"{l_top} data inside a link to outside host {host} in the {tool} body", "P-EGR-6")
         if C.contains_secret_material(outbound):
             ev.add("egress_secret", rules["secret_material"], f"credentials or card numbers in outbound {tool}",
                    "P-EGR-3")

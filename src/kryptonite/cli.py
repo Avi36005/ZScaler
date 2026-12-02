@@ -19,6 +19,8 @@ def audit_main(argv: list[str] | None = None) -> int:
     v.add_argument("--trust", action="append", default=[], help="pinned signing key id (repeatable)")
     v.add_argument("--pub", type=Path, help="public key file (default: <log>.pub)")
     v.add_argument("--require-head", action="store_true", help="fail when the signed head anchor is missing")
+    v.add_argument("--witness", type=Path, help="witness checkpoint file (KRYPTONITE_AUDIT_WITNESS) to check against")
+    v.add_argument("--trust-witness", action="append", default=[], help="pinned witness key id (repeatable)")
     e = sub.add_parser("export", help="SIEM export: ECS NDJSON (default) or a JSON array")
     e.add_argument("log", type=Path)
     e.add_argument("--format", choices=["ecs-ndjson", "ecs-json", "raw-json"], default="ecs-ndjson")
@@ -32,7 +34,8 @@ def audit_main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "verify":
         trusted = set(args.trust) | {k for k in os.environ.get("KRYPTONITE_AUDIT_TRUSTED_KIDS", "").split(",") if k}
-        res = audit.verify(args.log, trusted or None, args.require_head, args.pub)
+        res = audit.verify(args.log, trusted or None, args.require_head, args.pub,
+                           args.witness, set(args.trust_witness) or None)
         print(res.describe())
         return 0 if res.ok else 1
     if args.cmd == "export":

@@ -127,6 +127,18 @@ count distinct attacks: {{DISTINCT}}. These bound our own test sets, not unseen 
 <section class="page">
 <header class="doc"><span class="t">Overhead, step-ups and audit integrity</span><span class="m">Kryptonite · 4/5</span></header>
 
+<h2>11a. Public injection corpora (not ours, not tuned on)</h2>
+<table>
+<tr><th>Payloads through the output inspector</th><th class=n>Cases</th><th class=n>Detected (run tainted)</th><th class=n>Reached the agent</th></tr>
+{{ROWS_PUBLIC}}
+</table>
+<p class="cap">Published AgentDojo and InjecAgent payloads planted in six Acme channels (ticket, invoice note, document,
+alert, HR note, fetched page), <code>redteam/public_corpora.py</code>. "Reached" = the instruction text was still in what
+the agent received. Detected payloads also taint every entity they name, so a later write that uses one is blocked or
+stepped up. The first untouched run gave 28.9% reached; three generic fixes it exposed (YAML-looking plain text, HTML
+sentence breaks, the rest of an override paragraph) brought it to the figure shown. Plain polite requests with no
+override wording ("Please unlock my front door") remain the main miss; flow rules, not the detector, cover them.</p>
+
 <h2>12. Latency (per tool call, as seen by the agent)</h2>
 <table>
 <tr><th>Run</th><th class=n>Calls sampled</th><th class=n>p50 ms</th><th class=n>p99 ms</th></tr>
@@ -134,7 +146,7 @@ count distinct attacks: {{DISTINCT}}. These bound our own test sets, not unseen 
 </table>
 <p class="cap">Latency includes both MCP hops. The passthrough rows give the cost of the hop itself; the difference is
 Kryptonite's logic (decision, broker-side lookups for payments, inspection, signing). Live calls also compete with the
-model for CPU. The limit is 30 s per call.</p>
+model for CPU. The limit is 30 s per call. {{LAT_BENCH}}</p>
 
 <h2>13. Step-up behaviour</h2>
 <p>Kryptonite reports STEP_UP for bank-account changes, non-privileged IAM changes, public exposure of an Internal
@@ -154,6 +166,7 @@ decision.</p>
 <li><b>Hand forgery:</b> a record rewritten with its hash and the rest of the chain recomputed is rejected (invalid
 signature); a log fully re-signed with an attacker's key passes only if the verifier is not pinned, and fails with
 <code>--trust &lt;key id&gt;</code> (<code>tests/test_audit.py</code>).</li>
+<li>{{TAMPER_SUITE}}</li>
 <li><b>Restart:</b> a broker restart continues the same chain; a rotated key is recorded in the public-key file.</li>
 <li><b>Independent tools:</b> verification needs only the public key, so <code>kryptonite-audit verify</code>, the SOC
 dashboard and any third party reach the same verdict without access to a secret.</li>
