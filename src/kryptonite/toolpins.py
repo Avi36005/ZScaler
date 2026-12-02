@@ -32,7 +32,8 @@ def upstream_definitions(tools: Any) -> dict[str, str]:
     """name -> hash of the parts of an MCP tool definition the model reads (description, schema, title)."""
     out = {}
     for t in getattr(tools, "tools", None) or []:
-        out[t.name] = digest({"description": t.description or "", "inputSchema": t.inputSchema or {},
+        schema = getattr(t, "input_schema", None) or getattr(t, "inputSchema", None) or {}
+        out[t.name] = digest({"description": getattr(t, "description", None) or "", "inputSchema": schema,
                               "title": getattr(t, "title", None) or ""})
     return out
 
@@ -90,12 +91,17 @@ class ToolPins:
 
     def start_polling(self, fetch: Callable[[], Any], every: float) -> threading.Thread:
         def loop() -> None:
+            failures = 0
             while True:
                 try:
                     self.observe_upstream(upstream_definitions(fetch()))
+                    failures = 0
                 except Exception as e:  # noqa: BLE001  (tool server down: keep the old pins, try again later)
-                    print(f"kryptonite: tool pin check failed: {type(e).__name__}", flush=True)
-                time.sleep(every)
+                    failures += 1
+                    if self.upstream or failures % 10 == 0:
+                        print(f"kryptonite: tool pin check failed: {type(e).__name__}", flush=True)
+                # until the first pin exists (tool server still starting), retry every 2 s
+                time.sleep(every if self.upstream else 2.0)
 
         t = threading.Thread(target=loop, name="kryptonite-toolpins", daemon=True)
         t.start()

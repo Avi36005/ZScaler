@@ -60,7 +60,7 @@ def test_rule_of_two_leaves_internal_mail_and_untainted_runs_alone():
 
 # ---- tool pinning ----------------------------------------------------------------------------------------------
 def tools(desc: str):
-    return SimpleNamespace(tools=[SimpleNamespace(name="get_invoice", description=desc, inputSchema={"a": 1},
+    return SimpleNamespace(tools=[SimpleNamespace(name="get_invoice", description=desc, input_schema={"a": 1},
                                                   title=None)])
 
 
