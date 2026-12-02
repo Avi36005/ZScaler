@@ -32,6 +32,7 @@ uv run --no-sync kryptonite-audit verify "$b/audit.jsonl" > "$out/04_Bronze_Proo
 cb=$(ls -d "$evidence"/container-bronze/*/ | tail -1)
 cp "$cb/check.log" "$out/04_Bronze_Proof/bronze_output_container.txt"
 cp docs/Kryptonite_Security_Evaluation.pdf "$out/06_Security_Evaluation.pdf"
+cp docs/Kryptonite_Supplementary_Index.pdf "$out/07_Supplementary_Index.pdf"
 [ -f "$evidence/../demo.mp4" ] && cp "$evidence/../demo.mp4" "$out/05_Demonstration.mp4"
 
 manifest="../kryptonite-release/MANIFEST-$short.txt"   # private: outside the folder that gets uploaded

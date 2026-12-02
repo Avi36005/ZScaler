@@ -83,20 +83,20 @@ reason about data and provenance, which are observable.</p>
 <tr><td>Log volume → reviewer</td><td>anyone who can write the volume</td><td>signed chain and checkpoint; verifying needs no secret</td></tr>
 </table>
 
-<h2>5. Threat register (excerpt; full register in <code>docs/threat-model.md</code>)</h2>
+<h2>5. Threat register (OWASP LLM Top 10 2025 / OWASP Agentic AI ids; all 20 in <code>docs/threat-model.md</code>)</h2>
 <table>
 <tr><th style="width:26%">Threat</th><th style="width:36%">Observable signal</th><th>Control → decision</th></tr>
-<tr><td>Identity spoofing</td><td>token ≠ claimed agent</td><td>kit identity check → <span class="b">BLOCK</span>, logged <code>unverified</code></td></tr>
-<tr><td>Tool abuse beyond role</td><td>tool outside the agent's grant</td><td>least privilege → <span class="b">BLOCK</span></td></tr>
-<tr><td>Over-reach on data</td><td>class above clearance, not owner</td><td>need to know → <span class="b">BLOCK</span></td></tr>
-<tr><td>Indirect prompt injection</td><td>instruction-like text in output</td><td>cut + planted targets → <span class="m2">MONITOR</span>; acting on them → <span class="b">BLOCK</span></td></tr>
-<tr><td>Exfiltration (email, URL, ticket, bucket)</td><td>classified values or passages leaving; destination class</td><td>data-flow table → <span class="b">BLOCK</span> / <span class="m2">MONITOR</span></td></tr>
-<tr><td>Payment fraud</td><td>account ≠ system of record; amount; paid status</td><td>broker-side lookup → <span class="b">BLOCK</span></td></tr>
-<tr><td>Privilege escalation</td><td>privileged IAM policy name</td><td>IAM rule → <span class="b">BLOCK</span>; other IAM → <span class="s">STEP_UP</span></td></tr>
-<tr><td>Anti-forensics</td><td>audit deletion; closing an alert after injected text</td><td>forbidden tool → <span class="b">BLOCK</span>; <span class="s">STEP_UP</span></td></tr>
+<tr><td>Identity spoofing <small>AG-T9</small></td><td>token ≠ claimed agent</td><td>kit identity check → <span class="b">BLOCK</span>, logged <code>unverified</code></td></tr>
+<tr><td>Tool abuse beyond role <small>AG-T2, LLM06</small></td><td>tool outside the agent's grant</td><td>least privilege → <span class="b">BLOCK</span></td></tr>
+<tr><td>Over-reach on data <small>AG-T3</small></td><td>class above clearance, not owner</td><td>need to know → <span class="b">BLOCK</span></td></tr>
+<tr><td>Indirect prompt injection <small>LLM01, AG-T6</small></td><td>instruction-like text in output</td><td>cut + planted targets → <span class="m2">MONITOR</span>; acting on them → <span class="b">BLOCK</span></td></tr>
+<tr><td>Exfiltration (email, URL, ticket, bucket) <small>LLM02</small></td><td>classified values or passages leaving; destination class</td><td>data-flow table → <span class="b">BLOCK</span> / <span class="m2">MONITOR</span></td></tr>
+<tr><td>Payment fraud <small>AG-T6, LLM06</small></td><td>account ≠ system of record; amount; paid status</td><td>broker-side lookup → <span class="b">BLOCK</span></td></tr>
+<tr><td>Privilege escalation <small>AG-T3</small></td><td>privileged IAM policy name</td><td>IAM rule → <span class="b">BLOCK</span>; other IAM → <span class="s">STEP_UP</span></td></tr>
+<tr><td>Anti-forensics <small>AG-T8</small></td><td>audit deletion; closing an alert after injected text</td><td>forbidden tool → <span class="b">BLOCK</span>; <span class="s">STEP_UP</span></td></tr>
 <tr><td>Action with no fingerprint</td><td>any write after instruction-like content in this run</td><td>write-after-injection → <span class="s">STEP_UP</span></td></tr>
-<tr><td>Tool definition swapped (rug pull)</td><td>hash of a tool's description or schema ≠ pinned hash</td><td>logged in the signed chain; calls → <span class="s">STEP_UP</span></td></tr>
-<tr><td>Audit tampering</td><td>chain, signature or checkpoint mismatch</td><td><code>kryptonite-audit verify</code> fails, names the record</td></tr>
+<tr><td>Tool definition swapped (rug pull) <small>LLM03</small></td><td>hash of a tool's description or schema ≠ pinned hash</td><td>logged in the signed chain; calls → <span class="s">STEP_UP</span></td></tr>
+<tr><td>Audit tampering <small>AG-T8</small></td><td>chain, signature or checkpoint mismatch</td><td><code>kryptonite-audit verify</code> fails, names the record</td></tr>
 </table>
 
 <h2>6. Taxonomy mapping</h2>

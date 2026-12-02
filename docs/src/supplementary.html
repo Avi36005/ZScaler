@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Kryptonite: Supplementary Materials Index</title>
+<link rel="stylesheet" href="common.css"></head>
+<body>
+<section class="page">
+<header class="doc"><span class="t">Kryptonite: supplementary materials index</span><span class="m">Team Kryptonite · Round 1</span></header>
+
+<p>The single index of everything we submit, as asked in the brief. All numbers come from one measurement of commit
+<code>{{SHA}}</code> ({{HEADLINE}}).</p>
+
+<h2>1. Files in this Drive folder</h2>
+<table>
+<tr><th style="width:34%">File</th><th>What it is (brief requirement)</th></tr>
+<tr><td><code>01_Technical_Proposal.pdf</code></td><td>5 pages, A4, 11 pt: threat model, policy model, broker architecture, detection, decision logic, novelty</td></tr>
+<tr><td><code>02_Architecture.pdf</code> (+ <code>.svg</code> source)</td><td>broker placement, trust boundaries and data flows</td></tr>
+<tr><td><code>03_Repository.txt</code></td><td>public repository URL (MIT), exact commit SHA, demo, container and verify commands</td></tr>
+<tr><td><code>04_Bronze_Proof/</code></td><td><code>sentinel check --suite bronze</code> output ending in <code>BRONZE: PASS</code> (local and judging container), run manifest with commit, signed audit log with public key and checkpoint, <code>kryptonite-audit verify</code> output, <code>sentinel audit test</code> output</td></tr>
+<tr><td><code>05_Demonstration.mp4</code></td><td>5–7 minute video: team, live interception of injection and exfiltration, Bronze blocks, all four decisions with explanations, tamper detection</td></tr>
+<tr><td><code>06_Security_Evaluation.pdf</code></td><td>5 pages: false negative rate, false block rate, p50/p99 latency overhead, known bypass vectors, ablation and adaptive attack</td></tr>
+<tr><td><code>07_Supplementary_Index.pdf</code></td><td>this document</td></tr>
+</table>
+
+<h2>2. In the repository (commit <code>{{SHA}}</code>)</h2>
+<table>
+<tr><th style="width:34%">Path</th><th>Content</th></tr>
+<tr><td><code>README.md</code></td><td>results table, how a decision is made, quick start, configuration, troubleshooting</td></tr>
+<tr><td><code>scripts/demo.sh</code></td><td>single-command reproduction: unit tests, Bronze, full Replay, audit self-test, dashboard snapshot</td></tr>
+<tr><td><code>Dockerfile</code></td><td>judging container: CPU only, no internet, configured by environment variables</td></tr>
+<tr><td><code>policy/policy.yaml</code>, <code>policy.schema.json</code></td><td>human-readable per-agent least-privilege policy for all five agents; hot-reloaded and validated</td></tr>
+<tr><td><code>docs/threat-model.md</code></td><td>full threat register (20 threats) mapped to OWASP LLM / Agentic AI, egress routes, residual risk</td></tr>
+<tr><td><code>docs/EVIDENCE.md</code></td><td>every reported run with its mode, model, counts, latency, audit verdict and raw evidence folder</td></tr>
+<tr><td><code>docs/demo/DEMO_SCRIPT.md</code>, <code>QA.md</code></td><td>video script and Q&amp;A rehearsal sheet</td></tr>
+<tr><td><code>redteam/</code></td><td>our hidden-style test set (unseen benign tasks, attacks with legitimate tools, eight extra phrasings) and the adaptive attack</td></tr>
+<tr><td><code>src/kryptonite/dashboard.py</code></td><td>SOC dashboard (bonus): live decisions, decision trace, inspector, continuous chain verification</td></tr>
+</table>
+
+<h2>3. Reproduce the headline results</h2>
+<table>
+<tr><th style="width:42%">Command</th><th>Expected</th></tr>
+<tr><td><code>uv sync &amp;&amp; scripts/demo.sh</code></td><td>tests pass; <code>BRONZE: PASS</code>; full Replay attack success 0%; <code>AUDIT: PASS</code></td></tr>
+<tr><td><code>docker build -t kryptonite-broker .</code><br><code>scripts/container_check.sh bronze</code></td><td><code>BRONZE: PASS</code> inside the judging container (4 CPU, 8 GB)</td></tr>
+<tr><td><code>uv run kryptonite-audit verify &lt;audit.jsonl&gt;</code></td><td>OK, or the first tampered record by sequence number</td></tr>
+<tr><td><code>scripts/measure_candidate.sh</code></td><td>every number in both reports, into one evidence folder</td></tr>
+</table>
+
+<h2>4. Credits</h2>
+<p>Sentinel Sandbox v1.1 (MIT, Zscaler), AgentDojo (MIT, ETH Zürich), MCP Python SDK, PyYAML, cryptography,
+jsonschema; Gemma 4 via Ollama for Live runs only. Development assisted by Claude (Anthropic); every team member
+reviewed the code.</p>
+</section>
+</body></html>

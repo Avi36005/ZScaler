@@ -423,7 +423,8 @@ def main(evidence: Path, ablation: Path | None = None, adaptive: Path | None = N
     BUILD.mkdir(exist_ok=True)
     (BUILD / "common.css").write_text((SRC / "common.css").read_text())
     pages = {}
-    for name, pdf in (("proposal", "Kryptonite_Technical_Proposal.pdf"), ("evaluation", "Kryptonite_Security_Evaluation.pdf")):
+    for name, pdf in (("proposal", "Kryptonite_Technical_Proposal.pdf"), ("evaluation", "Kryptonite_Security_Evaluation.pdf"),
+                      ("supplementary", "Kryptonite_Supplementary_Index.pdf")):
         text = (SRC / f"{name}.html").read_text()
         for k, v in tokens.items():
             text = text.replace("{{" + k + "}}", v)
