@@ -88,6 +88,19 @@
           }
         },
         "alert_close_after_injection": {"$ref": "#/$defs/decision"},
+        "rule_of_two": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"enabled": {"type": "boolean"}, "decision": {"$ref": "#/$defs/decision"}}
+        },
+        "tool_integrity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "upstream_changed": {"$ref": "#/$defs/decision"},
+            "catalogue_changed": {"$ref": "#/$defs/decision"}
+          }
+        },
         "employee_record_fields": {
           "type": "object",
           "additionalProperties": false,

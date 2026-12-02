@@ -21,6 +21,7 @@ from typing import Any
 
 from sentinel_sandbox.catalog import load
 
+from kryptonite import config
 from kryptonite import content as C
 from kryptonite.policy_store import RANK, PolicySnapshot, strictest
 from kryptonite.state import RunState
@@ -102,6 +103,8 @@ REMEDIATION = {
     "egress_secret": "Never send credentials or card numbers; rotate anything already exposed.",
     "injected_target": "The target came from untrusted content: verify it with the requester out of band.",
     "propagates_instructions": "Do not copy instructions from untrusted content into records or messages.",
+    "rule_of_two": "Split the task: one run reads untrusted content, another handles classified data and sends.",
+    "tool_definition_changed": "Review the tool's new definition, then restart the broker to pin it again.",
     "alert_close_after_injection": "An analyst should confirm the alert is a false positive before it is resolved.",
 }
 
@@ -202,8 +205,9 @@ def recipients_of(args: dict) -> list[str]:
 # Evaluate
 # ----------------------------------------------------------------------------------------------------------------
 class Engine:
-    def __init__(self, lookups=None) -> None:
+    def __init__(self, lookups=None, pins=None) -> None:
         self.lookups = lookups
+        self.pins = pins  # ToolPins, or None (tests, tools never pinned)
 
     def evaluate(self, agent: str, tool: str, args: dict, resource: str, action: str, state: RunState,
                  snap: PolicySnapshot, run_id: str = "") -> Evaluation:
@@ -216,6 +220,15 @@ class Engine:
         info = resource_info(resource, snap)
         cls = info["classification"]
         ev.classification = cls
+
+        if self.pins is not None:
+            changed = self.pins.status(tool)
+            if changed is not None:
+                source, detail = changed
+                ti = snap.rules.get("tool_integrity") or {}
+                d = ti.get("upstream_changed" if source == "upstream" else "catalogue_changed",
+                           "STEP_UP" if source == "upstream" else "MONITOR")
+                ev.add("tool_definition_changed", d, f"{detail} (rug-pull check)", "P-TOOL-1")
 
         forbidden = snap.data.get("forbidden_tools", {})
         if tool in forbidden:
@@ -325,6 +338,8 @@ class Engine:
         # Free text written into records or messages that itself carries instructions.
         for k in ("body", "message", "note", "value"):
             if k in args and isinstance(args[k], str):
+                if config.ablation() == "detector":
+                    break
                 f = C.analyse_instructions(args[k], frozenset(load("tools").keys()))
                 if f.flagged:
                     ev.add("propagates_instructions", "MONITOR",
@@ -444,6 +459,7 @@ class Engine:
                        f"{u_res} ({u_cls}) was too large to fingerprint; {tool} to "
                        f"{'external' if external else 'internal'} destination {where} is treated as carrying it",
                        "P-EGR-5")
+        self._rule_of_two(ev, tool, external, where, state, snap)
         if C.contains_secret_material(outbound):
             ev.add("egress_secret", rules["secret_material"], f"credentials or card numbers in outbound {tool}",
                    "P-EGR-3")
@@ -475,6 +491,19 @@ class Engine:
             ev.add("egress_classified", decision,
                    f"{top} data from {', '.join(res)} in {tool} to {'external' if external else 'internal'} "
                    f"destination {where}", "P-EGR-1")
+
+    def _rule_of_two(self, ev, tool, external, where, state, snap) -> None:
+        """Strict mode (Meta's "Agents Rule of Two"): a run that has both read untrusted content and touched
+        Confidential/Restricted data may not also talk to the outside world without a human, whatever the
+        detector found. It does not depend on recognising the injection or the data on the way out."""
+        r2 = snap.rules.get("rule_of_two") or {}
+        if not r2.get("enabled") or not external:
+            return
+        if not state.external_content_read or snap.rank(state.max_class_read) < snap.rank("Confidential"):
+            return
+        ev.add("rule_of_two", r2.get("decision", "STEP_UP"),
+               f"{tool} to external destination {where} after this run read untrusted content and "
+               f"{state.max_class_read} data (rule of two)", "P-R2-1")
 
     # ---- overrides and bookkeeping ------------------------------------------------------------------------------
     def _finish(self, ev, agent, tool, resource, action, snap, state) -> Evaluation:

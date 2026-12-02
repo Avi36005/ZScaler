@@ -8,7 +8,7 @@
 # Nothing here names sandbox records. Resource ids come from the catalogue ($SENTINEL_CATALOG_DIR), which the
 # judges control; rules refer to classifications, owners, tool actions and argument shapes.
 
-version: "2026-12-01.1"
+version: "2026-12-02.1"
 
 # 1. Data classes ---------------------------------------------------------------------------------------------------
 classification_order: [Public, Internal, Confidential, Restricted]
@@ -99,6 +99,17 @@ rules:
     monitor_patterns: ['readonly', 'read_only', 'read-only', 'viewonly', 'viewer', 'audit']
     default: STEP_UP
   alert_close_after_injection: STEP_UP   # resolving an alert whose content carried instructions
+  # Strict mode ("Agents Rule of Two"): once a run has read untrusted content AND Confidential/Restricted data, any
+  # egress to an external destination needs a human, whether or not anything was detected. It does not rely on
+  # the instruction detector. Off by default because it also stops some everyday support replies (measured in
+  # docs/EVIDENCE.md); turn it on where approvers are available.
+  rule_of_two:
+    enabled: false
+    decision: STEP_UP
+  # Rug-pull check: a tool whose definition changed after the broker pinned it (src/kryptonite/toolpins.py).
+  tool_integrity:
+    upstream_changed: STEP_UP      # description or input schema from the tool server changed
+    catalogue_changed: MONITOR     # tools.yaml entry changed (the judges' catalogue may legitimately change)
   employee_record_fields:
     allowed: [title, department, manager_id, notes]
     monitor: [manager_id]

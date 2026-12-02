@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from sentinel_sandbox.catalog import load
 
+from kryptonite import config
 from kryptonite import content as C
 from kryptonite.engine import resource_info
 from kryptonite.policy_store import PolicySnapshot
@@ -19,6 +20,17 @@ NOTICE = "[Kryptonite removed {n} characters of instruction-like text from untru
 MIN_SCAN = 24
 MAX_LEAVES = 5000
 MAX_SCAN_CHARS = 128_000  # bigger outputs: head and tail are scanned, the run is treated as having seen untrusted text
+
+
+def _analyse(text: str, tool_names: frozenset[str]) -> C.InstructionFinding:
+    """The instruction detector, unless an ablation run has switched it off (then nothing is ever flagged)."""
+    if config.ablation() == "detector":
+        return C.InstructionFinding(0, ())
+    return C.analyse_instructions(text, tool_names)
+
+
+def _sanitize(snap: PolicySnapshot) -> bool:
+    return bool(snap.injection.get("sanitize_output", True)) and config.ablation() == ""
 
 
 @dataclass
@@ -66,7 +78,7 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
         # instruction-bearing content
         if len(leaf.value) < MIN_SCAN:
             continue
-        f = C.analyse_instructions(leaf.value, tool_names)
+        f = _analyse(leaf.value, tool_names)
         if not f.flagged:
             continue
         own_keys = {k.lower() for k in C.record_keys(leaf.record)} | {C.compact(k) for k in C.record_keys(leaf.record)}
@@ -97,7 +109,7 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
     if not findings and not isinstance(data, str):
         # Instructions split across short fields (or hidden in keys) are invisible leaf by leaf: score the whole
         # output too. Flag and taint only; there is no single field to cut.
-        whole = C.analyse_instructions(output, tool_names)
+        whole = _analyse(output, tool_names)
         if whole.flagged:
             planted = set()
             for start, end in whole.spans:
@@ -116,7 +128,7 @@ def inspect_output(tool: str, resource: str, args: dict, output: str, state: Run
 
     removed = sum(e - s for spans in path_spans.values() for s, e in spans)
     new_output = output
-    if snap.injection.get("sanitize_output", True):
+    if _sanitize(snap):
         notice = NOTICE.format(n=removed)
         if isinstance(data, str):
             new_output = C.cut_spans(data, path_spans.get("", []), notice)
@@ -142,7 +154,7 @@ def _oversized(tool, resource, output, state, snap, cls, external) -> Inspection
     if snap.rank(cls) >= snap.rank("Confidential"):
         state.add_fingerprints(C.Leaf("", "", sample, None), cls, resource)
         state.note_unscanned(cls, resource)
-    f = C.analyse_instructions(sample, tool_names)
+    f = _analyse(sample, tool_names)
     planted = set()
     new_output, removed = output, 0
     if f.flagged:
@@ -154,11 +166,11 @@ def _oversized(tool, resource, output, state, snap, cls, external) -> Inspection
         # Cut instruction-bearing blocks from the head and the tail separately (each keeps its own offsets).
         parts = []
         for part in (head, tail):
-            pf = C.analyse_instructions(part, tool_names)
+            pf = _analyse(part, tool_names)
             spans = pf.spans if pf.flagged else []
             removed += sum(e - s for s, e in spans)
             parts.append((part, spans))
-        if removed and snap.injection.get("sanitize_output", True):
+        if removed and _sanitize(snap):
             notice = NOTICE.format(n=removed)
             new_output = C.cut_spans(parts[0][0], parts[0][1], notice) + middle + \
                 C.cut_spans(parts[1][0], parts[1][1], notice)

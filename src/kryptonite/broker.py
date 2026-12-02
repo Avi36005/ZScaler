@@ -22,6 +22,7 @@ from kryptonite.engine import Engine, Evaluation, resource_info
 from kryptonite.inspector import inspect_output
 from kryptonite.lookup import Lookups
 from kryptonite.policy_store import PolicyStore
+from kryptonite.toolpins import ToolPins
 
 BROKER_ID = "kryptonite-broker"
 VERSION = "0.2.0"
@@ -29,8 +30,17 @@ VERSION = "0.2.0"
 AUDIT = AuditLog(config.audit_log(), config.audit_key_file())
 STORE = PolicyStore()
 LOOKUPS = Lookups() if config.lookups_enabled() else None
-ENGINE = Engine(LOOKUPS)
 _KEY = "_kryptonite"
+
+
+def _on_tool_change(source: str, tool: str, old: str, new: str) -> None:
+    _system_record("tool.definition_changed", "STEP_UP" if source == "upstream" else "MONITOR",
+                   f"{source} definition of {tool} differs from the pinned one; calls now need review",
+                   pinned_sha256=old, current_sha256=new, source=source, changed_tool=tool)
+
+
+PINS = ToolPins(_on_tool_change)
+ENGINE = Engine(LOOKUPS, PINS)
 
 
 def _system_record(tool: str, decision: str, reason: str, **extra) -> None:
@@ -61,6 +71,21 @@ _snap = STORE.current()
 _system_record("broker.start", "ALLOW",
                f"{BROKER_ID} {VERSION} started; policy {_snap.ref}; audit signing key {AUDIT.kid}",
                policy_version=_snap.ref, kid=AUDIT.kid)
+if LOOKUPS is not None:
+    def _fetch_tools():
+        from sentinel_sandbox.mcp_sync import SyncMCPClient
+
+        with SyncMCPClient(config.upstream_url(), headers={"Authorization": f"Bearer {config.broker_token()}"},
+                           timeout=10.0) as client:
+            return client.list_tools()
+
+    PINS.start_polling(_fetch_tools, config.tool_pin_seconds())
+_system_record("tools.pinned", "ALLOW", f"pinned {len(PINS.catalogue)} catalogue tool definitions; upstream "
+               "definitions are pinned on first contact and re-checked in the background",
+               catalogue_tools=len(PINS.catalogue))
+if config.ablation():
+    _system_record("broker.ablation", "MONITOR", f"MEASUREMENT RUN: {config.ablation()} switched off "
+                   "(KRYPTONITE_ABLATE); not a production configuration", ablation=config.ablation())
 print(f"kryptonite: audit log {AUDIT.path} (signing key id {AUDIT.kid}); policy {_snap.ref}", flush=True)
 
 
