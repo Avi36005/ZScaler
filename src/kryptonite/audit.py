@@ -185,7 +185,8 @@ def witness_message(seq: int, h: str) -> bytes:
 
 
 class Witness:
-    """Independent countersigner. Every N records it appends a checkpoint (seq, hash) signed with its OWN Ed25519
+    """Independent countersigner (keep its key off the broker's volume: KRYPTONITE_WITNESS_KEY_FILE; a separate signer
+    process or HSM is the production form). Every N records it appends a checkpoint (seq, hash) signed with its OWN Ed25519
     key to an append-only file that should live on a different volume (or host) than the log and the broker key.
 
     The signed head alone cannot reveal a rollback to an older signed copy, or a full rewrite by someone who stole
@@ -203,8 +204,11 @@ class Witness:
         keys = json.loads(pub.read_text()).get("keys", {}) if pub.exists() else {}
         if keys.get(self.kid) != _pub_raw(self._key.public_key()):
             keys[self.kid] = _pub_raw(self._key.public_key())
-            _atomic_write(pub, json.dumps({"alg": "Ed25519", "role": "witness", "keys": keys}, indent=2) + "\n")
         self.every = max(1, every)
+        meta = json.loads(pub.read_text()) if pub.exists() else {}
+        if keys != meta.get("keys") or meta.get("every") != self.every:
+            _atomic_write(pub, json.dumps({"alg": "Ed25519", "role": "witness", "every": self.every, "keys": keys},
+                                          indent=2) + "\n")
         self._fh = self.path.open("a", encoding="utf-8")
 
     @classmethod
@@ -229,11 +233,14 @@ class Witness:
 def verify_witness(hashes: dict[int, str], witness_path: Path, trusted: set[str] | None = None) -> str | None:
     """Problem string, or None when every countersigned checkpoint is still in the log unchanged."""
     pub_path = Path(str(witness_path) + ".pub")
-    keys = _load_keys(pub_path)
-    if trusted:
-        keys = {k: v for k, v in keys.items() if k in trusted}
+    if not trusted:
+        # The witness file and its .pub sit together: trusting whatever key it names would let someone who rewrites
+        # both pass. Its key id must be pinned (kryptonite-audit verify --trust-witness KID).
+        return "witness key not pinned (pass --trust-witness <key id>)"
+    keys = {k: v for k, v in _load_keys(pub_path).items() if k in trusted}
     if not keys:
         return f"no trusted witness key ({pub_path.name})"
+    every = int(json.loads(pub_path.read_text()).get("every", 1))
     last = -1
     for lineno, line in enumerate(witness_path.read_text().splitlines(), 1):
         if not line.strip():
@@ -252,6 +259,10 @@ def verify_witness(hashes: dict[int, str], witness_path: Path, trusted: set[str]
                     "records removed or the log rolled back")
         if hashes[seq] != cp["hash"]:
             return f"seq {seq} differs from the witness checkpoint: log rewritten (broker key misuse?)"
+    log_last = max(hashes, default=-1)
+    if log_last >= 0 and last < log_last - (log_last % every):
+        return (f"witness ends at seq {last} but the log runs to seq {log_last}: witness file truncated "
+                "or the witness stopped countersigning")
     return None
 
 

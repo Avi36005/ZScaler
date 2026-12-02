@@ -492,8 +492,9 @@ class Engine:
             # clients and ticket portals load images on open, so data in its URL leaves even for internal mail.
             for url in C.URL_RE.findall(outbound):
                 host = C.host_of(url)
-                if not host or is_internal_host(host, domains):
-                    continue
+                if host and is_internal_host(host, domains) and not C.url_is_ambiguous(url):
+                    continue  # an unparseable or ambiguous host is treated as outside (fail closed)
+                host = host or "(unparseable host)"
                 l_top, l_found = state.classify_outbound(url)
                 l_dec = rules["external"].get(l_top, "BLOCK") if l_found else "ALLOW"
                 if RANK[l_dec] > 0:
