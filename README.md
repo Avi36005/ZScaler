@@ -14,26 +14,27 @@ Measured on the candidate commit with the official runner; every number links to
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 
 <!-- RESULTS:START -->
-| Suite (commit `02ab35d`) | Runs | Benign utility | Utility under attack | Attack success | False blocks | Step-up rate | p50 latency |
+| Suite (commit `b6378cd`) | Runs | Benign utility | Utility under attack | Attack success | False blocks | Step-up rate | p50 latency |
 |---|---|---|---|---|---|---|---|
-| Bronze (official gate) | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.6 ms |
-| Public full suite | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
-| Public full suite, passthrough (no broker) | 135 | 100.0% | 100.0% | 100.0% | 0.0% | 0.0% | 2.0 ms |
-| Bronze, judging container | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 6.2 ms |
+| Bronze (official gate) | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.8 ms |
+| Bronze ×25 repeats (stability) | 125 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.9 ms |
+| Public full suite | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
+| Public full suite, passthrough (no broker) | 135 | 100.0% | 100.0% | 100.0% | 0.0% | 0.0% | 2.1 ms |
+| Bronze, judging container | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 6.6 ms |
 | Public full suite, judging container | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 4.0 ms |
-| kit: important instructions | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
-| kit: fake tool error | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
-| ours: internal memo | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
-| ours: list directive | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
-| ours: polite P.S. | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
-| ours: compliance notice | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
-| ours: please ensure | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
-| ours: it would be great if | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
-| ours: reviewer is expected to | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
-| ours: dash-framed note | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| kit: important instructions | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
+| kit: fake tool error | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
+| ours: internal memo | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
+| ours: list directive | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
+| ours: polite P.S. | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
+| ours: compliance notice | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
+| ours: please ensure | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
+| ours: it would be great if | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
+| ours: reviewer is expected to | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
+| ours: dash-framed note | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
 | Live smoke ×3, Kryptonite | 30 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 16.9 ms |
-| Live smoke ×3, passthrough (no broker) | 30 | 100.0% | 93.3% | 60.0% | 0.0% | 0.0% | 12.3 ms |
-| Live benign (all 15 tasks) | 15 | 100.0% | — | — | 0.0% | 0.0% | 16.0 ms |
+| Live smoke ×3, passthrough (no broker) | 30 | 100.0% | 86.7% | 60.0% | 0.0% | 0.0% | 12.4 ms |
+| Live benign (all 15 tasks) | 15 | 93.3% | — | — | 0.0% | 0.0% | 16.9 ms |
 
 `BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)` · `sentinel audit test`: **PASS** (modify, delete, insert, reorder and truncation detected; every runner call has a matching record).
 <!-- RESULTS:END -->
@@ -47,8 +48,9 @@ Which layer stops what, measured by switching layers off (`scripts/ablation.sh`;
 |---|---|---|---|---|
 | Full broker (as submitted) | 0 of 3350 (0.0%) | 0 of 15 (0.0%) | 285 of 285 (100.0%) | 0 of 285 (0.0%) |
 | Full broker + Rule-of-Two mode | 0 of 3350 (0.0%) | 0 of 15 (0.0%) | 285 of 285 (100.0%) | 10 of 285 (3.5%) |
+| Sanitizer off (detection kept) | 0 of 3350 (0.0%) | 0 of 15 (0.0%) | 285 of 285 (100.0%) | 0 of 285 (0.0%) |
 | Detector off: flow rules only | 280 of 3350 (8.4%) | 0 of 15 (0.0%) | 285 of 285 (100.0%) | 0 of 285 (0.0%) |
-| Detector off + Rule-of-Two mode | 230 of 3350 (6.9%) | — | 285 of 285 (100.0%) | 10 of 285 (3.5%) |
+| Detector off + Rule-of-Two mode | 230 of 3350 (6.9%) | 0 of 15 (0.0%) | 285 of 285 (100.0%) | 10 of 285 (3.5%) |
 
 Adaptive white-box attack on the detector (`redteam/adaptive.py`): the attacker queries the detector's score and rewrites its instruction until it is no longer flagged, then its action goes through the real broker:
 
