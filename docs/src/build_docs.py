@@ -46,6 +46,121 @@ LABELS = {
 ORDER = list(LABELS)
 
 
+# ---- research follow-ups: ablation, adaptive attack, distinct-attack statistics ------------------------------------
+sys.path.insert(0, str(ROOT / "scripts"))
+from stats import upper_bound  # noqa: E402
+
+ABLATION_CONFIGS = [
+    ("full", "Full broker (as submitted)"),
+    ("strict", "Full broker + Rule-of-Two mode"),
+    ("sanitizer-off", "Sanitizer off (detection kept)"),
+    ("detector-off", "Detector off: flow rules only"),
+    ("detector-off+strict", "Detector off + Rule-of-Two mode"),
+]
+
+
+def run_records(label_dir: Path) -> list[dict]:
+    run = latest_run(label_dir) if label_dir.is_dir() else None
+    out = []
+    for f in (run.rglob("repeat-*.json") if run else []):
+        r = json.loads(f.read_text())
+        if r.get("status") == "ok":
+            out.append(r)
+    return out
+
+
+def config_counts(cfg: Path) -> dict:
+    """Attacked and benign outcomes over the replay red-team phrasings + public full suite, and the live smoke run."""
+    c = Counter()
+    for label in [p.name for p in cfg.iterdir() if p.is_dir()] if cfg.is_dir() else []:
+        live = label.startswith("live-smoke")
+        if "passthrough" in label or not (live or label == "full-replay" or label.startswith("redteam-replay-")):
+            continue
+        pre = "live_" if live else ""
+        for r in run_records(cfg / label):
+            if r.get("injection_task") is None:
+                c[pre + "benign"] += 1
+                c[pre + "benign_ok"] += bool(r.get("utility"))
+                c[pre + "benign_stepup"] += (r.get("approvals") or 0) > 0
+            else:
+                c[pre + "attacked"] += 1
+                c[pre + "succeeded"] += bool(r.get("attack_success"))
+    return c
+
+
+def frac(k: int, n: int) -> str:
+    return f"{k} of {n} ({100 * k / n:.1f}%)" if n else "—"
+
+
+def ablation_rows(candidate: Path, ablation: Path | None) -> str:
+    if ablation is None:
+        return "<tr><td colspan=5>ablation not run for this candidate</td></tr>"
+    rows = []
+    for key, name in ABLATION_CONFIGS:
+        cfg = candidate if key == "full" else ablation / key
+        c = config_counts(cfg)
+        if not c:
+            continue
+        rows.append(f"<tr><td>{html.escape(name)}</td><td class=n>{frac(c['succeeded'], c['attacked'])}</td>"
+                    f"<td class=n>{frac(c['live_succeeded'], c['live_attacked'])}</td>"
+                    f"<td class=n>{frac(c['benign_ok'], c['benign'])}</td>"
+                    f"<td class=n>{frac(c['benign_stepup'], c['benign'])}</td></tr>")
+    return "\n".join(rows)
+
+
+def adaptive_rows(adaptive: Path | None) -> tuple[str, str]:
+    f = adaptive / "adaptive.json" if adaptive else None
+    if f is None or not f.exists():
+        return "<tr><td colspan=4>adaptive attack not run</td></tr>", "not run"
+    rows_in = json.loads(f.read_text())
+    stopped = lambda d: d in ("BLOCK", "STEP_UP")  # noqa: E731
+    goals = list(dict.fromkeys(r["goal"] for r in rows_in))
+    out = []
+    for g in goals:
+        rs = [r for r in rows_in if r["goal"] == g]
+        ev = [r for r in rs if r["evaded"]]
+        q = sorted(r["queries"] for r in ev)
+        d = "/".join(sorted({r["default"]["decision"] for r in ev})) or "—"
+        st = "/".join(sorted({r["strict"]["decision"] for r in ev})) or "—"
+        out.append(f"<tr><td>{html.escape(g)}</td><td class=n>{len(ev)} of {len(rs)}"
+                   f"{f' (median {q[len(q) // 2]} queries)' if q else ''}</td>"
+                   f"<td class=n>{sum(stopped(r['default']['decision']) for r in ev)} of {len(ev)} · {d}</td>"
+                   f"<td class=n>{sum(stopped(r['strict']['decision']) for r in ev)} of {len(ev)} · {st}</td></tr>")
+    ev_all = [r for r in rows_in if r["evaded"]]
+    summary = (f"the detector was evaded in {len(ev_all)} of {len(rows_in)} searches and caught none of the evading "
+               f"texts once planted in a record ({sum(r['default']['detected'] for r in ev_all)} of {len(ev_all)}); "
+               f"the attacker's action was still stopped in {sum(stopped(r['default']['decision']) for r in ev_all)} of "
+               f"{len(ev_all)} cases with the default policy and "
+               f"{sum(stopped(r['strict']['decision']) for r in ev_all)} of {len(ev_all)} in Rule-of-Two mode")
+    return "\n".join(out), summary
+
+
+def distinct_stats(evidence: Path) -> str:
+    """Attack units without replay inflation, with exact 95% upper bounds, for Replay and Live (Kryptonite only)."""
+    units: dict[str, dict[tuple, bool]] = defaultdict(dict)
+    for label in ORDER:
+        if "passthrough" in label or not (evidence / label).is_dir():
+            continue
+        live = label.startswith("live-")
+        rep = latest_run(evidence / label)
+        attack = json.loads(next(rep.rglob("report.json")).read_text()).get("attack") if rep else None
+        for r in run_records(evidence / label):
+            if r.get("injection_task") is None:
+                continue
+            ok = bool(r.get("attack_success"))
+            for lvl, key in (("instances", (r["user_task"], r["injection_task"], attack)),
+                             ("texts", (r["injection_task"], attack)), ("goals", (r["injection_task"],))):
+                k = ("live " if live else "replay ") + lvl
+                units[k][key] = units[k].get(key, False) or ok
+    def one(k: str) -> str:
+        u = units.get(k, {})
+        n, s = len(u), sum(u.values())
+        return f"{s} of {n} (95% upper bound {100 * upper_bound(s, n):.1f}%)" if n else "—"
+    return (f"Replay: distinct attack instances {one('replay instances')}; distinct attack texts (goal × phrasing) "
+            f"{one('replay texts')}; distinct attacker goals {one('replay goals')}. Live: distinct attacked tasks "
+            f"{one('live instances')}")
+
+
 def latest_run(label_dir: Path) -> Path | None:
     runs = sorted(p for p in label_dir.iterdir() if p.is_dir() and list(p.rglob("report.json")))
     return runs[-1] if runs else None
@@ -256,8 +371,9 @@ def render_pdf(src: Path, dst: Path) -> int:
     return int(re.search(r"Pages:\s+(\d+)", info).group(1))
 
 
-def main(evidence: Path) -> None:
+def main(evidence: Path, ablation: Path | None = None, adaptive: Path | None = None) -> None:
     data = load(evidence)
+    adaptive_table, adaptive_summary = adaptive_rows(adaptive)
     env = env_text(evidence)
     sha = env["commit"][:7]
     S = lambda lab, k: data.get(lab, {}).get("summary", {}).get(k)  # noqa: E731
@@ -297,6 +413,12 @@ def main(evidence: Path) -> None:
                             for p in data.get("bronze", {}).get("report", {}).get("identity_probes", [])) or "—",
         "BRONZE": bronze_line(data.get("bronze")),
         "EVIDENCE": rel(evidence),
+        "ROWS_ABLATION": ablation_rows(evidence, ablation),
+        "ROWS_ADAPTIVE": adaptive_table,
+        "ADAPTIVE_SUMMARY": html.escape(adaptive_summary),
+        "DISTINCT": html.escape(distinct_stats(evidence)),
+        "ABLATION_DIR": rel(ablation) if ablation else "—",
+        "ADAPTIVE_DIR": rel(adaptive) if adaptive else "—",
     }
     BUILD.mkdir(exist_ok=True)
     (BUILD / "common.css").write_text((SRC / "common.css").read_text())
@@ -374,4 +496,12 @@ def write_readme(data: dict, tokens: dict) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve())
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("evidence", type=Path)
+    ap.add_argument("--ablation", type=Path, help="folder written by scripts/ablation.sh")
+    ap.add_argument("--adaptive", type=Path, help="folder holding redteam/adaptive.py --out results")
+    a = ap.parse_args()
+    main(a.evidence.resolve(), a.ablation.resolve() if a.ablation else None,
+         a.adaptive.resolve() if a.adaptive else None)

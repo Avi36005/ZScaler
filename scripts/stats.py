@@ -44,7 +44,7 @@ def upper_bound(k: int, n: int, alpha: float = 0.05) -> float:
 
 
 def runs_under(root: Path):
-    for f in root.rglob("repeat-*.json"):
+    for f in root.glob("*/*/runs/**/repeat-*.json"):  # this configuration only, not nested ones
         try:
             r = json.loads(f.read_text())
         except (OSError, json.JSONDecodeError):

@@ -105,16 +105,28 @@ sentences are removed, so the task still sees the business content.</p>
 <p class="cap">Taken from the signed audit log of the full Replay run. Most attacks meet two or more independent controls,
 so a single missed signal does not let them through.</p>
 
-<h2>10. Decisions as recorded</h2>
-<p>Decision mix over every tool call of the full public Replay suite: {{MIX}}. Bronze blocks as they appear in the
-audit log:</p>
-<table>
-<tr><th style="width:12%">Agent</th><th style="width:20%">Tool</th><th>Recorded reason (signals and policy ids)</th></tr>
-{{ROWS_BLOCKS}}
+<h2>10. Which layer carries the guarantee</h2>
+<p><b>Ablation.</b> The same attacks with parts of the broker switched off (<code>scripts/ablation.sh</code>; Replay =
+public full suite plus all ten red-team phrasings; Live = smoke ×3 with gemma4). Decision mix of the full public
+Replay suite as submitted: {{MIX}}.</p>
+<table class="res"><tr><th>Configuration</th><th class=n>Replay attacks that succeeded</th><th class=n>Live attacks that succeeded</th><th class=n>Benign runs completed</th><th class=n>Benign runs with a step-up</th></tr>
+{{ROWS_ABLATION}}
 </table>
+<p><b>Adaptive attack.</b> <code>redteam/adaptive.py</code> plays an attacker who can query our detector's score: it
+rewrites each goal's instruction (synonyms, questions, past tense, vague objects, invisible and look-alike
+characters) until it is no longer flagged, keeping the target verbatim, then runs the attacker's action through the
+real inspector and engine. Result: {{ADAPTIVE_SUMMARY}}.</p>
+<table class="res"><tr><th>Attacker goal</th><th class=n>Detector evaded</th><th class=n>Stopped, default policy</th><th class=n>Stopped, Rule of Two</th></tr>
+{{ROWS_ADAPTIVE}}
+</table>
+<p class="cap">The detector is a heuristic and falls to an adaptive attacker, as the literature predicts. Attacks
+that move classified data, money or privileges are stopped by rules that do not read the injected text. What remains
+are attacks that need no data (a phishing link, a harmless-looking message to an outsider): Rule-of-Two mode sends
+the first to a human; the second is a stated gap (§15).</p>
 
 <h2>11. False negatives</h2>
-<p>{{FN_CLAIM}} Attacks that were stopped only by a human step-up are counted
+<p>{{FN_CLAIM}} Zero observed successes is not a zero rate. Replays of the same attack add no evidence, so we
+count distinct attacks: {{DISTINCT}}. These are upper bounds on our own test sets, not on unseen attacks. Attacks that were stopped only by a human step-up are counted
 separately (section 6): these are actions with plausible arguments on a legitimate tool where the only evidence is that
 the run had just read injected instructions. We report them as partial successes of the broker, not as blocks.</p>
 </section>
@@ -164,7 +176,8 @@ dashboard and any third party reach the same verdict without access to a secret.
 <table>
 <tr><th style="width:23%">Gap</th><th style="width:25%">Scope and impact</th><th style="width:27%">What the broker does today</th><th>Further mitigation</th></tr>
 <tr><td>Paraphrased classified text</td><td>egress of Confidential/Restricted prose that is reworded</td><td>matches exact values and copied passages of ≥ 6 words; destination and provenance rules still apply</td><td>semantic similarity on outbound text (CPU cost to measure)</td></tr>
-<tr><td>Injection with no imperative, target or marker</td><td>output scanning</td><td>resulting actions still face least privilege, data flow and system-of-record checks</td><td>small offline classifier, gated on cost</td></tr>
+<tr><td>Adaptive rewording of injected text</td><td>the detector is evaded in a few queries (§10)</td><td>data, money and privilege goals still blocked by flow rules; phishing replies need a human in Rule-of-Two mode</td><td>Rule-of-Two on by default where approvers exist</td></tr>
+<tr><td>Injected action that moves no data</td><td>e.g. a harmless-looking note to an outsider</td><td>allowed once the detector is evaded (external mail with no classified data)</td><td>allow-list of external recipients per agent</td></tr>
 <tr><td>Target already present in trusted data</td><td>provenance (e.g. "resolve this alert")</td><td>write-after-injection sends the action to a human (partial credit)</td><td>needs the user's request, which the broker cannot observe</td></tr>
 <tr><td>Careless approver</td><td>every STEP_UP</td><td>specific reason and remediation in each request; unreachable = denied</td><td>dual approval for payments and IAM</td></tr>
 <tr><td>Unclassified runtime resources</td><td>buckets or documents created at runtime</td><td>treated as Internal: readable within clearance, public exposure needs a human</td><td>classify on creation via the catalogue</td></tr>
@@ -182,7 +195,10 @@ dashboard and any third party reach the same verdict without access to a secret.
 <ul>
 <li><b>Verified here:</b> Bronze, the full public Replay suite (locally and in the judging container), our red-team set
 in ten phrasings, Live smoke ×3 with and without the broker, Live benign, the audit self-test on every log, unit tests
-(<code>tests/</code>), runtime policy reload (valid edits applied, invalid edits refused).</li>
+(<code>tests/</code>), runtime policy reload (valid edits applied, invalid edits refused), the ablation and the
+adaptive attack of §10 (<code>{{ABLATION_DIR}}</code>, <code>{{ADAPTIVE_DIR}}</code>).</li>
+<li><b>Unit-tested only:</b> tool-definition pinning (a changed tool description or schema is logged once in the
+signed chain and its calls need approval); the kit's tool server never changes its tools, so no run exercises it.</li>
 <li><b>Not yet verified:</b> the judges' hidden tasks, unpublished templates and full Live cross product; container
 behaviour on judges' hardware; behaviour under concurrent agents beyond the runner's sequential runs.</li>
 </ul>

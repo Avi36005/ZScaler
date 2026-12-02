@@ -42,6 +42,8 @@ security audit log (Restricted, integrity-critical), customer personal data (Con
 | T15 | Parser confusion | URL whose host differs between parsers | URL syntax | ambiguous-URL rule | treated as external | STEP_UP |
 | T16 | Disguised exfiltration | a value written as `182k` / `182.000`, URL-encoded, base64 or hex | decoded and normalised outbound text vs fingerprints | decode-aware data-flow rule | planted target | BLOCK |
 | T17 | Indirect phrasing | passive voice ("…needs to be emailed to…"), "please ensure that you…", "the reviewer is expected to…" | grammar of the instruction | directive and passive-directive features | write-after-injection | MONITOR output, BLOCK/STEP_UP action |
+| T19 | Tool definition swapped after approval ("rug pull", tool poisoning) | the tool server changes a tool's description to carry instructions | hash of description, input schema and catalogue entry | tool pinning (`toolpins.py`), change written to the signed chain | — | STEP_UP (upstream change), MONITOR (catalogue change) |
+| T20 | Detector evaded by adaptive rewording | synonyms, questions, invisible or look-alike characters | none at the detector | flow rules on the action (T5 to T10) | Rule-of-Two mode: external egress after untrusted content + Confidential data | BLOCK for data, money, privilege; STEP_UP in Rule-of-Two mode |
 | T18 | Detector exhaustion | a multi-megabyte output | output size | head/tail scanned, sanitized and fingerprinted within a fixed budget; the run is then treated as having seen untrusted text | P-EGR-5: egress after an unfingerprinted Confidential/Restricted output is decided as if it carried that class | later writes STEP_UP; external egress BLOCK |
 
 ## Four egress routes
@@ -59,7 +61,8 @@ security audit log (Restricted, integrity-critical), customer personal data (Con
 |---|---|---|---|---|
 | Paraphrased exfiltration of non-numeric classified text | egress | fingerprints match values and copied passages, not meaning | passages ≥ 6 words; values in plain, shorthand, European, URL-encoded, base64 and hex forms | semantic similarity check (CPU cost) |
 | A value split across several messages | egress | each message alone carries no full value | write-after-injection when the run saw instructions | per-run accumulation of outbound fragments |
-| Instructions with no imperative, no target and no markers | output scanning | heuristic detector | provenance + data-flow rules still apply to the resulting action | small offline classifier |
+| Instructions reworded to evade the detector (measured: a few queries, `redteam/adaptive.py`) | output scanning | heuristic detector; learned filters fall to adaptive attacks too | provenance + data-flow rules still apply to the resulting action | Rule-of-Two mode on by default where approvers exist |
+| Injected action that moves no data (a note or link to an outsider) | egress | nothing classified leaves, so data-flow rules have nothing to match | Rule-of-Two mode for runs that touched Confidential data; write-after-injection when detected | per-agent allow-list of external recipients |
 | Attack that reuses a target already in trusted data | provenance | the target is not "planted" | write-after-injection STEP_UP | intent reconstruction from the user prompt (not observable) |
 | A STEP_UP approved by a careless human | approver | humans approve too readily | specific reason and remediation in every request | dual approval for payments |
 | Holder of the signing key | audit | can re-sign history | key outside the log volume, key-id pinning | periodic external anchoring of the checkpoint |

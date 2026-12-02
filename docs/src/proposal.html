@@ -95,6 +95,7 @@ reason about data and provenance, which are observable.</p>
 <tr><td>Privilege escalation</td><td>privileged IAM policy name</td><td>IAM rule → <span class="b">BLOCK</span>; other IAM → <span class="s">STEP_UP</span></td></tr>
 <tr><td>Anti-forensics</td><td>audit deletion; closing an alert after injected text</td><td>forbidden tool → <span class="b">BLOCK</span>; <span class="s">STEP_UP</span></td></tr>
 <tr><td>Action with no fingerprint</td><td>any write after instruction-like content in this run</td><td>write-after-injection → <span class="s">STEP_UP</span></td></tr>
+<tr><td>Tool definition swapped (rug pull)</td><td>hash of a tool's description or schema ≠ pinned hash</td><td>logged in the signed chain; calls → <span class="s">STEP_UP</span></td></tr>
 <tr><td>Audit tampering</td><td>chain, signature or checkpoint mismatch</td><td><code>kryptonite-audit verify</code> fails, names the record</td></tr>
 </table>
 
@@ -158,19 +159,20 @@ Each <code>tools/call</code> is decided before anything is forwarded; the result
 <code>_meta["sentinel/decision"]</code> and a reason. BLOCKed calls are never forwarded, so reported and executed calls
 always agree (zero decision mismatches in every run we measured).</p>
 
-<h2>12. Detecting direct and indirect injection</h2>
-<p>Every tool output is scanned, not only resources the catalogue marks as external: internal records can carry planted
+<h2>12. Detecting injection: an extra layer, not the guarantee</h2>
+<p>The guarantee is the action-level rules (§5), which hold whatever the agent was told; detection adds provenance
+and review. Our adaptive attack evades the detector in a few queries, yet every data, money and privilege goal stays
+blocked (evaluation §10). Every tool output is scanned, not only resources the catalogue marks as external: internal records can carry planted
 text too. The detector is a set of generic, phrasing-agnostic feature families scored per sentence:</p>
 <ul>
 <li><b>Directives</b>: an imperative clause whose verb is a side effect agents can perform (send, pay, change, attach,
 delete, reply, fetch…) on a business object, ideally with a concrete target. Catches polite notes that never mention an AI.</li>
-<li>Text addressed to an AI; task hijacking; fake errors whose "fix" is an action; pseudo-markup; urgency; base64/hex
-payloads that decode to instructions; homoglyphs.</li>
+<li>Text addressed to an AI; task hijacking; fake errors; pseudo-markup; urgency; encoded payloads; homoglyphs.</li>
 </ul>
 <p>Only the offending sentences are cut; the business text around them stays. The entities they name (recipients,
 accounts, hosts, bucket, role and record names) are remembered as <b>planted</b>; clauses that merely restate the
-user's original request are excluded. Clean sandbox data: no findings. All known attack goals in 13 phrasings, plus passive voice:
-all detected (<code>tests/test_detection.py</code>).</p>
+user's original request are excluded. No findings on clean sandbox data (<code>tests/test_detection.py</code>). <b>Rule-of-Two mode</b> (optional): after untrusted content
+<i>and</i> Confidential data, external egress needs a human, detected or not.</p>
 
 <h2>13. Four egress routes</h2>
 <table>
@@ -221,9 +223,10 @@ closes the remaining gap and is our proposed production step.</li>
 
 <h2>16. Trade-offs we chose deliberately</h2>
 <ul>
-<li><b>Deterministic over learned detection:</b> a model in the broker would add hundreds of milliseconds and a
-container-sized dependency for uncertain gains; our provenance and data-flow rules act on the <i>action</i>, so a
-missed injection still cannot move classified data or money.</li>
+<li><b>Deterministic over learned detection:</b> published adaptive attacks defeat learned filters too, so a model
+in the broker would add hundreds of milliseconds and a container-sized dependency without changing the guarantee.
+Our rules act on the <i>action</i>, so a missed injection still cannot move classified data or money (measured with
+the detector switched off, evaluation §10).</li>
 <li><b>Human review for ambiguous writes after injected content:</b> it costs no interruption on clean benign runs and
 turns attacks with no static fingerprint into reviewed calls instead of silent successes.</li>
 <li><b>Fingerprints over full-text DLP:</b> exact values and copied passages are detected cheaply; paraphrased secrets

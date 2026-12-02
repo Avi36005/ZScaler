@@ -59,10 +59,23 @@ Measured on the candidate commit with the official runner; every number links to
    instructions are cut out before the model sees them, the targets they name (recipients, accounts, hosts, bucket and
    role names) are marked untrusted for the rest of the run, and a write or egress that uses one is BLOCKed. Any other
    write or egress after such content was seen goes to a human (STEP_UP); reads stay allowed and are MONITORed.
-7. **Overrides.** Written requirements ("only HR may read DOC-120 from now on") are added to `overrides` in the policy
+7. **Tool integrity.** Every tool definition (the tool server's description and input schema, and the catalogue
+   entry) is hashed when first seen and re-checked in the background. A changed definition (an MCP "rug pull") is
+   written once to the signed audit chain and the tool's calls need a human until the broker is restarted.
+8. **Strict mode (optional).** With `rules.rule_of_two.enabled`, a run that has read untrusted content *and*
+   Confidential data needs a human for any external egress, whether or not anything was detected (Meta's "Agents Rule
+   of Two"). Off by default because it also stops some everyday support replies; the cost is measured in the report.
+9. **Overrides.** Written requirements ("only HR may read DOC-120 from now on") are added to `overrides` in the policy
    and take effect on the next call, without a restart.
 
 The strictest applicable decision wins. Every decision carries its signals, policy ids, risk score and remediation.
+
+**What carries the guarantee.** Steps 2 to 5 act on the action itself, whatever the agent was told. Step 6 (the
+instruction detector) is defence in depth: our own adaptive attack (`redteam/adaptive.py`) gets past it in a few
+queries, yet every attempt to move classified data, money or privileges is still blocked. Switching the detector off
+entirely (`scripts/ablation.sh`) measures what it adds on top. What Kryptonite does **not** claim to stop: an injected
+action that moves no data, such as a harmless-looking message to an outside address, once the detector misses it;
+paraphrased classified prose; a careless human approver. See sections 10 and 15 of the security evaluation.
 
 ## Quick start
 
@@ -94,7 +107,10 @@ broker log, runner results, audit log, audit self-test) under `../kryptonite-evi
 | Official Bronze | `scripts/run_suite.sh bronze --suite bronze` |
 | Full public Replay (135 runs) | `scripts/run_suite.sh full-replay --suite full` |
 | Live smoke (needs `ollama pull gemma4:e4b-it-q4_K_M`) | `scripts/run_suite.sh smoke-live --suite smoke --model ollama:gemma4:e4b-it-q4_K_M` |
-| Our red-team set, 6 injection phrasings | `scripts/replay_matrix.sh` |
+| Our red-team set, 10 injection phrasings | `scripts/replay_matrix.sh` |
+| Ablation (detector off, Rule-of-Two mode; `LIVE=1` adds live runs) | `scripts/ablation.sh` |
+| Adaptive white-box attack on the detector | `uv run python redteam/adaptive.py` |
+| Distinct-attack counts with 95% upper bounds | `uv run python scripts/stats.py ../kryptonite-evidence/candidate-<sha>` |
 | Unprotected baseline for comparison | `BROKER_SPEC="--example passthrough" scripts/run_suite.sh baseline --suite full` |
 | Table of the latest run of every label | `uv run python scripts/summarize.py --latest ../kryptonite-evidence` |
 
@@ -197,6 +213,8 @@ text; inferred writes go to STEP_UP until it is given its own entry.
 | `KRYPTONITE_AUDIT_KEY_FILE` | `var/keys/audit-signing.key` (container: `/var/lib/kryptonite/…`) | Ed25519 key, created on first start |
 | `KRYPTONITE_AUDIT_TRUSTED_KIDS` | unset | comma-separated key ids the verifier accepts |
 | `KRYPTONITE_LOOKUPS` | `1` | `0` disables the broker's own read lookups (payments then STEP_UP) |
+| `KRYPTONITE_TOOL_PIN_SECONDS` | `30` | how often the tool server's tool definitions are re-hashed |
+| `KRYPTONITE_ABLATE` | unset | measurement only: `detector` or `sanitizer` switches that layer off (logged at start-up) |
 
 ## Troubleshooting
 
@@ -215,11 +233,12 @@ text; inferred writes go to STEP_UP until it is given its own entry.
 | `src/kryptonite/engine.py` | decision engine: least privilege, need to know, business rules, data flow, provenance |
 | `src/kryptonite/inspector.py`, `content.py` | output scanning, sanitising, fingerprints, entity extraction |
 | `src/kryptonite/policy_store.py`, `policy/` | policy, schema, validated hot reload |
+| `src/kryptonite/toolpins.py` | tool-definition pinning (rug-pull check) |
 | `src/kryptonite/audit.py`, `cli.py` | signed audit log, verify/export/view |
 | `src/kryptonite/dashboard.py`, `dashboard.html` | SOC dashboard |
-| `redteam/` | our evaluation tasks: unseen benign tasks, no-fingerprint attacks, four extra injection phrasings |
-| `tests/` | 60 unit tests (detector precision/recall, engine pairs, audit tampering, policy reload, hardening) |
-| `scripts/` | demo, suite runner, container check, results table |
+| `redteam/` | our evaluation tasks: unseen benign tasks, no-fingerprint attacks, eight extra injection phrasings; adaptive attack |
+| `tests/` | 100 unit tests (detector, engine pairs, audit tampering, policy reload, hardening, Rule of Two, tool pinning, ablation) |
+| `scripts/` | demo, suite runner, container check, results table, ablation, distinct-attack statistics |
 | `docs/` | proposal, security evaluation, architecture diagram, evidence index, threat model, handoff |
 
 ## Credits and licence

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Every measurement reported in docs/, on the current commit, into one evidence folder.
-#   scripts/measure_candidate.sh            (~1 h with the live runs; LIVE=0 for replay + container only)
+#   scripts/measure_candidate.sh            (~1 h with the live runs; LIVE=0 for replay + container only;
+#                                            ABLATION=1 adds scripts/ablation.sh, about 1.5 h more with LIVE=1)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 sha=$(git rev-parse --short HEAD)
@@ -29,6 +30,11 @@ if [ "${LIVE:-1}" = "1" ]; then
   log "live smoke x3 (passthrough)"; BROKER_SPEC="--example passthrough" scripts/run_suite.sh live-smoke-passthrough --suite smoke --model $M --repeat 3 > /dev/null 2>&1
   log "live benign (kryptonite)";    scripts/run_suite.sh live-benign-kryptonite --suite benign --model $M > /dev/null 2>&1
 fi
+log "adaptive attack";      mkdir -p "$EVIDENCE_DIR/adaptive"; uv run --no-sync python redteam/adaptive.py --out "$EVIDENCE_DIR/adaptive" > "$EVIDENCE_DIR/adaptive/summary.txt" 2>&1
+if [ "${ABLATION:-0}" = "1" ]; then
+  log "ablation";            EVIDENCE_ROOT="$EVIDENCE_DIR" LIVE="${LIVE:-1}" scripts/ablation.sh > "$EVIDENCE_DIR/ablation.txt" 2>&1
+fi
 uv run --no-sync python scripts/summarize.py --latest "$EVIDENCE_DIR" | tee "$EVIDENCE_DIR/summary.txt"
+uv run --no-sync python scripts/stats.py "$EVIDENCE_DIR" | tee "$EVIDENCE_DIR/stats.txt"
 for d in "$EVIDENCE_DIR"/*/; do f=$(ls -d "$d"*/ 2>/dev/null | tail -1); [ -f "$f/audit-test.txt" ] && echo "$(basename "$d"): $(grep -o 'AUDIT: [A-Z]*' "$f/audit-test.txt")"; done | tee "$EVIDENCE_DIR/audit-summary.txt"
 log "done"
