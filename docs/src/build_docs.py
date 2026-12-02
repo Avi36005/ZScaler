@@ -25,6 +25,7 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 LABELS = {
     "bronze": "Bronze (official gate)",
+    "bronze-repeat25": "Bronze ×25 repeats (stability)",
     "full-replay": "Public full suite",
     "baseline-passthrough-replay": "Public full suite, passthrough (no broker)",
     "container-bronze": "Bronze, judging container",
@@ -393,7 +394,7 @@ def main(evidence: Path, ablation: Path | None = None, adaptive: Path | None = N
         "SHA": sha, "COMMIT": env["commit"], "HOST": env["host"], "UV": env["uv"], "DOCKER": env["docker"],
         "OLLAMA": env["ollama"], "DIGEST": env["digest"][:40], "POLICY": env["policy"][:12],
         "HEADLINE": html.escape(headline),
-        "ROWS_REPLAY": results_rows(data, ["bronze", "full-replay", "baseline-passthrough-replay"]),
+        "ROWS_REPLAY": results_rows(data, ["bronze", "bronze-repeat25", "full-replay", "baseline-passthrough-replay"]),
         "ROWS_CONTAINER": results_rows(data, ["container-bronze", "container-full"]),
         "ROWS_REDTEAM": results_rows(data, rt_labels),
         "ROWS_LIVE": results_rows(data, ["live-smoke-kryptonite", "live-smoke-passthrough", "live-benign-kryptonite"]),

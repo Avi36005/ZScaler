@@ -18,6 +18,7 @@ log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$EVIDENCE_DIR/measure.log"; }
 } > "$EVIDENCE_DIR/environment.txt"
 
 log "unit tests";            uv run --no-sync pytest -q > "$EVIDENCE_DIR/pytest.txt" 2>&1; log "pytest rc=$?"
+log "bronze x25 (stability)"; scripts/run_suite.sh bronze-repeat25 --suite bronze --repeat 25 > /dev/null 2>&1; log "rc=$?"
 log "replay matrix";         scripts/replay_matrix.sh > "$EVIDENCE_DIR/replay-matrix.txt" 2>&1
 log "passthrough baseline";  BROKER_SPEC="--example passthrough" scripts/run_suite.sh baseline-passthrough-replay --suite full > /dev/null 2>&1
 log "container build";       docker build -t kryptonite-broker . > "$EVIDENCE_DIR/docker-build.log" 2>&1; log "build rc=$?"
