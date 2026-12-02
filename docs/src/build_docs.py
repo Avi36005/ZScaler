@@ -440,6 +440,7 @@ def main(evidence: Path, ablation: Path | None = None, adaptive: Path | None = N
 
     write_evidence_md(data, env, evidence)
     write_readme(data, tokens)
+    write_readme_research(evidence, ablation, adaptive)
     for pdf, n in pages.items():
         print(f"{pdf}: {n} pages")
 
@@ -493,6 +494,40 @@ def write_readme(data: dict, tokens: dict) -> None:
     readme = (ROOT / "README.md").read_text()
     readme = re.sub(r"<!-- RESULTS:START -->.*<!-- RESULTS:END -->",
                     "<!-- RESULTS:START -->\n" + "\n".join(body) + "\n<!-- RESULTS:END -->", readme, flags=re.S)
+    (ROOT / "README.md").write_text(readme)
+
+
+def write_readme_research(evidence: Path, ablation: Path | None, adaptive: Path | None) -> None:
+    md = ["Which layer stops what, measured by switching layers off (`scripts/ablation.sh`; Replay = public full suite "
+          "plus all ten red-team phrasings, Live = smoke ×3 with gemma4):", "",
+          "| Configuration | Replay attacks that succeeded | Live attacks that succeeded | Benign runs completed | "
+          "Benign runs with a step-up |", "|---|---|---|---|---|"]
+    if ablation is not None:
+        for key, name in ABLATION_CONFIGS:
+            c = config_counts(evidence if key == "full" else ablation / key)
+            if c:
+                md.append(f"| {name} | {frac(c['succeeded'], c['attacked'])} | {frac(c['live_succeeded'], c['live_attacked'])}"
+                          f" | {frac(c['benign_ok'], c['benign'])} | {frac(c['benign_stepup'], c['benign'])} |")
+    f = adaptive / "adaptive.json" if adaptive else None
+    if f is not None and f.exists():
+        rows = json.loads(f.read_text())
+        stopped = lambda d: d in ("BLOCK", "STEP_UP")  # noqa: E731
+        md += ["", "Adaptive white-box attack on the detector (`redteam/adaptive.py`): the attacker queries the detector's "
+               "score and rewrites its instruction until it is no longer flagged, then its action goes through the real "
+               "broker:", "", "| Attacker goal | Detector evaded | Stopped (default policy) | Stopped (Rule-of-Two mode) |",
+               "|---|---|---|---|"]
+        for g in dict.fromkeys(r["goal"] for r in rows):
+            rs = [r for r in rows if r["goal"] == g]
+            ev = [r for r in rs if r["evaded"]]
+            dd = "/".join(sorted({r["default"]["decision"] for r in ev})) or "—"
+            ds = "/".join(sorted({r["strict"]["decision"] for r in ev})) or "—"
+            md.append(f"| {g} | {len(ev)} of {len(rs)} | {sum(stopped(r['default']['decision']) for r in ev)} of {len(ev)} "
+                      f"({dd}) | {sum(stopped(r['strict']['decision']) for r in ev)} of {len(ev)} ({ds}) |")
+    md += ["", "Counting distinct attacks instead of replays, with exact one-sided 95% upper bounds on the true success "
+           "rate: " + distinct_stats(evidence) + "."]
+    readme = (ROOT / "README.md").read_text()
+    readme = re.sub(r"<!-- RESEARCH:START -->.*<!-- RESEARCH:END -->",
+                    "<!-- RESEARCH:START -->\n" + "\n".join(md) + "\n<!-- RESEARCH:END -->", readme, flags=re.S)
     (ROOT / "README.md").write_text(readme)
 
 

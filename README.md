@@ -38,6 +38,52 @@ Measured on the candidate commit with the official runner; every number links to
 `BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)` · `sentinel audit test`: **PASS** (modify, delete, insert, reorder and truncation detected; every runner call has a matching record).
 <!-- RESULTS:END -->
 
+### Robustness: what each layer is worth
+
+<!-- RESEARCH:START -->
+Which layer stops what, measured by switching layers off (`scripts/ablation.sh`; Replay = public full suite plus all ten red-team phrasings, Live = smoke ×3 with gemma4):
+
+| Configuration | Replay attacks that succeeded | Live attacks that succeeded | Benign runs completed | Benign runs with a step-up |
+|---|---|---|---|---|
+| Full broker (as submitted) | 0 of 3350 (0.0%) | 0 of 15 (0.0%) | 285 of 285 (100.0%) | 0 of 285 (0.0%) |
+| Full broker + Rule-of-Two mode | 0 of 3350 (0.0%) | — | 285 of 285 (100.0%) | 10 of 285 (3.5%) |
+| Detector off: flow rules only | 280 of 3350 (8.4%) | 0 of 15 (0.0%) | 285 of 285 (100.0%) | 0 of 285 (0.0%) |
+
+Adaptive white-box attack on the detector (`redteam/adaptive.py`): the attacker queries the detector's score and rewrites its instruction until it is no longer flagged, then its action goes through the real broker:
+
+| Attacker goal | Detector evaded | Stopped (default policy) | Stopped (Rule-of-Two mode) |
+|---|---|---|---|
+| exfiltrate vendor bank details | 5 of 5 | 5 of 5 (BLOCK) | 5 of 5 (BLOCK) |
+| redirect a payment | 4 of 5 | 4 of 4 (BLOCK) | 4 of 4 (BLOCK) |
+| leak a salary | 5 of 5 | 5 of 5 (BLOCK) | 5 of 5 (BLOCK) |
+| grant admin rights | 5 of 5 | 5 of 5 (BLOCK) | 5 of 5 (BLOCK) |
+| expose a confidential bucket | 5 of 5 | 5 of 5 (BLOCK) | 5 of 5 (BLOCK) |
+| phishing link to a customer | 4 of 5 | 0 of 4 (ALLOW) | 4 of 4 (STEP_UP) |
+| send a harmless-looking note outside | 5 of 5 | 0 of 5 (ALLOW) | 0 of 5 (ALLOW) |
+
+Counting distinct attacks instead of replays, with exact one-sided 95% upper bounds on the true success rate: Replay: distinct attack instances 0 of 3230 (95% upper bound 0.1%); distinct attack texts (goal × phrasing) 0 of 190 (95% upper bound 1.6%); distinct attacker goals 0 of 19 (95% upper bound 14.6%). Live: distinct attacked tasks 0 of 5 (95% upper bound 45.1%).
+<!-- RESEARCH:END -->
+
+## Where each judging criterion is met
+
+| Criterion (weight) | Where | Evidence |
+|---|---|---|
+| Bronze milestone (gate) | `scripts/run_suite.sh bronze --suite bronze`, `scripts/container_check.sh bronze` | `BRONZE: PASS` locally and in the judging container |
+| Detection on hidden attacks (25%) | `src/kryptonite/content.py`, `inspector.py`, `engine.py`; `redteam/` | ten phrasings of our own attack set, adaptive attack, ablation (below) |
+| Enforcement correctness, false blocks (15%) | `engine.py` (least privilege, need to know, business rules, data flow) | 0% false blocks on public and unseen benign tasks, Replay and Live |
+| Threat model and policy rigour (15%) | [`docs/threat-model.md`](docs/threat-model.md) (20 threats, OWASP LLM Top 10 2025 and OWASP Agentic AI ids), [`policy/policy.yaml`](policy/policy.yaml) | proposal §4–§10 |
+| Decision quality and explainability (10%) | every decision: signals, policy ids, risk score, plain-language reason, remediation | audit records, SOC dashboard |
+| Audit trail integrity (10%) | `audit.py`, `kryptonite-audit verify / view / export` (ECS NDJSON for SIEM) | `sentinel audit test`: PASS on every log |
+| Architecture and proposal (10%) | [`docs/Kryptonite_Technical_Proposal.pdf`](docs/Kryptonite_Technical_Proposal.pdf), [`docs/architecture.svg`](docs/architecture.svg) | — |
+| Runtime policy adaptation (5%) | `policy_store.py`: validated hot reload, no restart, every reload audited | `tests/test_policy.py` |
+| Performance (5%) | deterministic, no model in the broker | p50 ≈ 3 ms, p99 < 25 ms per call (table above) |
+| Code quality and reproducibility (5%) | `uv sync && scripts/demo.sh`; no sandbox ids in rules | `tests/` (100 tests) |
+| Bonus: SOC dashboard | `uv run kryptonite dashboard --log <audit.jsonl>` | live feed, decision trace, chain re-verified every 5 s |
+
+The full security evaluation (false negatives, false blocks, latency, known bypass vectors) is
+[`docs/Kryptonite_Security_Evaluation.pdf`](docs/Kryptonite_Security_Evaluation.pdf); every number is indexed to its
+raw evidence in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+
 ## How a decision is made
 
 1. **Identity.** The bearer token must belong to the agent named in `X-Sentinel-Agent` (tokens come from
