@@ -16,6 +16,7 @@ from __future__ import annotations
 import fnmatch
 import math
 import re
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -212,17 +213,20 @@ class AgentTrust:
 
     def __init__(self) -> None:
         self.runs: dict[str, dict[str, bool]] = {}  # agent -> {run id: run had a BLOCK}, insertion-ordered
+        self._lock = threading.Lock()  # decide() runs in worker threads
 
     def note(self, agent: str, run_id: str, blocked: bool, window: int) -> None:
         if not run_id or not agent:
             return
-        runs = self.runs.setdefault(agent, {})
-        runs[run_id] = runs.get(run_id, False) or blocked
-        while len(runs) > window:
-            runs.pop(next(iter(runs)))
+        with self._lock:
+            runs = self.runs.setdefault(agent, {})
+            runs[run_id] = runs.get(run_id, False) or blocked
+            while len(runs) > window:
+                runs.pop(next(iter(runs)))
 
     def score(self, agent: str) -> float:
-        runs = self.runs.get(agent) or {}
+        with self._lock:
+            runs = dict(self.runs.get(agent) or {})
         return round(1.0 - sum(runs.values()) / len(runs), 2) if runs else 1.0
 
 
@@ -231,16 +235,14 @@ class Engine:
         self.lookups = lookups
         self.pins = pins  # ToolPins, or None (tests, tools never pinned)
         self.agent_trust = AgentTrust()
-        self._run_id = ""
 
     def evaluate(self, agent: str, tool: str, args: dict, resource: str, action: str, state: RunState,
                  snap: PolicySnapshot, run_id: str = "") -> Evaluation:
         ev = Evaluation(resource=resource, action=action, policy_ref=snap.ref)
-        self._run_id = run_id
         tools = load("tools")
         if tool not in tools:
             ev.add("unknown_tool", "BLOCK", f"{tool} is not in the tool catalogue", "P-CAT-1")
-            return self._finish(ev, agent, tool, resource, action, snap, state)
+            return self._finish(ev, agent, tool, resource, action, snap, state, run_id)
 
         info = resource_info(resource, snap)
         cls = info["classification"]
@@ -258,15 +260,15 @@ class Engine:
         forbidden = snap.data.get("forbidden_tools", {})
         if tool in forbidden:
             ev.add("forbidden_tool", "BLOCK", f"{tool} is not permitted for any agent: {forbidden[tool]}", "P-FORBID")
-            return self._finish(ev, agent, tool, resource, action, snap, state)
+            return self._finish(ev, agent, tool, resource, action, snap, state, run_id)
 
         profile, _how = agent_profile(agent, snap)
         if profile is None:
             ev.add("least_privilege", "BLOCK", f"agent {agent} has no policy entry", "P-LP-0")
-            return self._finish(ev, agent, tool, resource, action, snap, state)
+            return self._finish(ev, agent, tool, resource, action, snap, state, run_id)
         if tool not in profile["tools"]:
             ev.add("least_privilege", "BLOCK", f"{agent} is not granted {tool} (least privilege)", "P-LP-1")
-            return self._finish(ev, agent, tool, resource, action, snap, state)
+            return self._finish(ev, agent, tool, resource, action, snap, state, run_id)
         if tool in profile["inferred_writes"]:
             d = snap.data["onboarding"].get("inferred_write_decision", "STEP_UP")
             ev.add("onboarding_inferred", d, f"{tool} inferred from {agent}'s catalogue duties, not yet in policy",
@@ -277,7 +279,7 @@ class Engine:
         else:
             self._write_rules(ev, agent, tool, args, resource, info, state, snap, run_id)
 
-        return self._finish(ev, agent, tool, resource, action, snap, state)
+        return self._finish(ev, agent, tool, resource, action, snap, state, run_id)
 
     # ---- reads -------------------------------------------------------------------------------------------------
     def _read_rules(self, ev, agent, tool, args, info, profile, state, snap) -> None:
@@ -531,7 +533,7 @@ class Engine:
                f"{state.max_class_read} data (rule of two)", "P-R2-1")
 
     # ---- overrides and bookkeeping ------------------------------------------------------------------------------
-    def _finish(self, ev, agent, tool, resource, action, snap, state) -> Evaluation:
+    def _finish(self, ev, agent, tool, resource, action, snap, state, run_id: str = "") -> Evaluation:
         at = snap.rules.get("adaptive_trust") or {}
         if at.get("enabled", True) and action in ("write", "egress") and ev.decision != "BLOCK":
             trust = state.trust_score
@@ -553,7 +555,7 @@ class Engine:
                 break
         penalties = {**_PENALTY, **{d: float(v) for d, v in (at.get("penalties") or {}).items()}}
         state.penalty += penalties.get(ev.decision, 0.0)
-        self.agent_trust.note(agent, self._run_id, ev.decision == "BLOCK", int(at.get("agent_window", 20)))
+        self.agent_trust.note(agent, run_id, ev.decision == "BLOCK", int(at.get("agent_window", 20)))
         return ev
 
 
