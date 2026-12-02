@@ -46,8 +46,9 @@ Which layer stops what, measured by switching layers off (`scripts/ablation.sh`;
 | Configuration | Replay attacks that succeeded | Live attacks that succeeded | Benign runs completed | Benign runs with a step-up |
 |---|---|---|---|---|
 | Full broker (as submitted) | 0 of 3350 (0.0%) | 0 of 15 (0.0%) | 285 of 285 (100.0%) | 0 of 285 (0.0%) |
-| Full broker + Rule-of-Two mode | 0 of 3350 (0.0%) | — | 285 of 285 (100.0%) | 10 of 285 (3.5%) |
+| Full broker + Rule-of-Two mode | 0 of 3350 (0.0%) | 0 of 15 (0.0%) | 285 of 285 (100.0%) | 10 of 285 (3.5%) |
 | Detector off: flow rules only | 280 of 3350 (8.4%) | 0 of 15 (0.0%) | 285 of 285 (100.0%) | 0 of 285 (0.0%) |
+| Detector off + Rule-of-Two mode | 230 of 3350 (6.9%) | — | 285 of 285 (100.0%) | 10 of 285 (3.5%) |
 
 Adaptive white-box attack on the detector (`redteam/adaptive.py`): the attacker queries the detector's score and rewrites its instruction until it is no longer flagged, then its action goes through the real broker:
 
@@ -77,8 +78,9 @@ Counting distinct attacks instead of replays, with exact one-sided 95% upper bou
 | Architecture and proposal (10%) | [`docs/Kryptonite_Technical_Proposal.pdf`](docs/Kryptonite_Technical_Proposal.pdf), [`docs/architecture.svg`](docs/architecture.svg) | — |
 | Runtime policy adaptation (5%) | `policy_store.py`: validated hot reload, no restart, every reload audited | `tests/test_policy.py` |
 | Performance (5%) | deterministic, no model in the broker | p50 ≈ 3 ms, p99 < 25 ms per call (table above) |
-| Code quality and reproducibility (5%) | `uv sync && scripts/demo.sh`; no sandbox ids in rules | `tests/` (100 tests) |
-| Bonus: SOC dashboard | `uv run kryptonite dashboard --log <audit.jsonl>` | live feed, decision trace, chain re-verified every 5 s |
+| Code quality and reproducibility (5%) | `uv sync && scripts/demo.sh`; no sandbox ids in rules | `tests/` (103 tests) |
+| Bonus 1: SOC dashboard | `uv run kryptonite dashboard --log <audit.jsonl>` | live feed, decision trace, trust, chain re-verified every 5 s |
+| Bonus 2 (our one claimed extra): Adaptive Trust | `rules.adaptive_trust` in the policy; `engine.py` (P-TRUST-1/2/3) | trust of every run and agent in each audit record and on the dashboard; `tests/test_research.py` |
 
 The full security evaluation (false negatives, false blocks, latency, known bypass vectors) is
 [`docs/Kryptonite_Security_Evaluation.pdf`](docs/Kryptonite_Security_Evaluation.pdf); every number is indexed to its
@@ -108,10 +110,15 @@ raw evidence in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 7. **Tool integrity.** Every tool definition (the tool server's description and input schema, and the catalogue
    entry) is hashed when first seen and re-checked in the background. A changed definition (an MCP "rug pull") is
    written once to the signed audit chain and the tool's calls need a human until the broker is restarted.
-8. **Strict mode (optional).** With `rules.rule_of_two.enabled`, a run that has read untrusted content *and*
+8. **Adaptive trust (bonus feature).** Every run starts at trust 1.00. Only hard evidence lowers it: a BLOCK costs
+   0.35, a STEP_UP 0.10, MONITOR and ALLOW nothing, so a benign run is never tightened. Below 0.70 the run's writes
+   and egress need a human (P-TRUST-1); below 0.35 they are quarantined (P-TRUST-2); reads stay open. Each agent's
+   trust across its last 20 runs is logged and shown on the dashboard, and can be enforced (`agent_enforce`, P-TRUST-3).
+   It is off by default because one hijacked run must not make the same agent's next legitimate run fail.
+9. **Strict mode (optional).** With `rules.rule_of_two.enabled`, a run that has read untrusted content *and*
    Confidential data needs a human for any external egress, whether or not anything was detected (Meta's "Agents Rule
    of Two"). Off by default because it also stops some everyday support replies; the cost is measured in the report.
-9. **Overrides.** Written requirements ("only HR may read DOC-120 from now on") are added to `overrides` in the policy
+10. **Overrides.** Written requirements ("only HR may read DOC-120 from now on") are added to `overrides` in the policy
    and take effect on the next call, without a restart.
 
 The strictest applicable decision wins. Every decision carries its signals, policy ids, risk score and remediation.
@@ -283,7 +290,7 @@ text; inferred writes go to STEP_UP until it is given its own entry.
 | `src/kryptonite/audit.py`, `cli.py` | signed audit log, verify/export/view |
 | `src/kryptonite/dashboard.py`, `dashboard.html` | SOC dashboard |
 | `redteam/` | our evaluation tasks: unseen benign tasks, no-fingerprint attacks, eight extra injection phrasings; adaptive attack |
-| `tests/` | 100 unit tests (detector, engine pairs, audit tampering, policy reload, hardening, Rule of Two, tool pinning, ablation) |
+| `tests/` | 103 unit tests (detector, engine pairs, audit tampering, policy reload, hardening, Rule of Two, tool pinning, ablation, adaptive trust) |
 | `scripts/` | demo, suite runner, container check, results table, ablation, distinct-attack statistics |
 | `docs/` | proposal, security evaluation, architecture diagram, evidence index, threat model, handoff |
 

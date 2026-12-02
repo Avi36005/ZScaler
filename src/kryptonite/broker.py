@@ -171,6 +171,7 @@ def record(call: ToolCall, event: dict) -> None:
         "policy_version": ev.policy_ref if ev else STORE.current().ref,
         "risk_score": ev.risk_score if ev else (100 if call.agent == "unverified" else None),
         "trust_score": st.trust_score,
+        "agent_trust": ENGINE.agent_trust.score(call.agent),
         "remediation": ev.remediation() if ev else ("Present a valid credential for the claimed agent."
                                                      if call.agent == "unverified" else ""),
         "executed": event.get("executed"),

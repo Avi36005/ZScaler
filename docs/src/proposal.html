@@ -190,7 +190,7 @@ MONITOR. Secrets BLOCK anywhere.</p>
 <tr><th style="width:16%">Decision</th><th style="width:40%">Meaning</th><th>Typical cause</th></tr>
 <tr><td class="g">ALLOW</td><td>forward and return the result</td><td>granted tool, data within clearance</td></tr>
 <tr><td class="m2">MONITOR</td><td>forward; flagged for the SOC</td><td>instructions removed from output; internal data to an external party</td></tr>
-<tr><td class="s">STEP_UP</td><td>ask the approver; forward only if approved</td><td>bank change, non-privileged IAM change, any write after injected text</td></tr>
+<tr><td class="s">STEP_UP</td><td>ask the approver; forward only if approved</td><td>bank or IAM change; writes after injected text or a block (adaptive trust)</td></tr>
 <tr><td class="b">BLOCK</td><td>never forwarded; error returned</td><td>out of role, over clearance, exfiltration, fraud, escalation, planted target</td></tr>
 </table>
 <p>A step-up interrupts a human, so it is reserved for ambiguity: benign runs with clean content trigger none. The

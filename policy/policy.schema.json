@@ -88,6 +88,21 @@
           }
         },
         "alert_close_after_injection": {"$ref": "#/$defs/decision"},
+        "adaptive_trust": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "penalties": {"type": "object", "additionalProperties": false,
+                          "properties": {"ALLOW": {"type": "number", "minimum": 0}, "MONITOR": {"type": "number", "minimum": 0},
+                                         "STEP_UP": {"type": "number", "minimum": 0}, "BLOCK": {"type": "number", "minimum": 0}}},
+            "step_up_below": {"type": "number", "minimum": 0, "maximum": 1},
+            "block_below": {"type": "number", "minimum": 0, "maximum": 1},
+            "agent_window": {"type": "integer", "minimum": 1},
+            "agent_enforce": {"type": "boolean"},
+            "agent_step_up_below": {"type": "number", "minimum": 0, "maximum": 1}
+          }
+        },
         "rule_of_two": {
           "type": "object",
           "additionalProperties": false,

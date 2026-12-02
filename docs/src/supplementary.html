@@ -31,7 +31,8 @@
 <tr><td><code>docs/EVIDENCE.md</code></td><td>every reported run with its mode, model, counts, latency, audit verdict and raw evidence folder</td></tr>
 <tr><td><code>docs/demo/DEMO_SCRIPT.md</code>, <code>QA.md</code></td><td>video script and Q&amp;A rehearsal sheet</td></tr>
 <tr><td><code>redteam/</code></td><td>our hidden-style test set (unseen benign tasks, attacks with legitimate tools, eight extra phrasings) and the adaptive attack</td></tr>
-<tr><td><code>src/kryptonite/dashboard.py</code></td><td>SOC dashboard (bonus): live decisions, decision trace, inspector, continuous chain verification</td></tr>
+<tr><td><code>src/kryptonite/dashboard.py</code></td><td>Bonus 1, SOC dashboard: live decisions, decision trace, inspector, trust, continuous chain verification</td></tr>
+<tr><td><code>rules.adaptive_trust</code>, <code>engine.py</code></td><td>Bonus 2 (the one extra we claim), Adaptive Trust: per-run trust lowered only by blocked or stepped-up actions tightens later writes (approval, then quarantine); per-agent trust over recent runs logged, shown and optionally enforced</td></tr>
 </table>
 
 <h2>3. Reproduce the headline results</h2>

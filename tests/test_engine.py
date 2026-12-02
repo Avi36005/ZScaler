@@ -114,11 +114,17 @@ def test_salary_email_external_vs_internal():
     ext = ev("hr", "send_email", {"to": "x@other.example", "subject": "s", "body": "Sam earns 154,321"},
              "egress.email", "egress", st)
     assert ext.decision == "BLOCK"
+    st_clean = RunState()  # a separate run: the blocked attempt above lowered this run's trust (P-TRUST-1)
+    read(st_clean, "get_employee_record", "hr.records",
+         "id: E-9\nname: Sam Roe\nemail: sam.roe@acmeglobal.example\nsalary: 154321\nnotes: ok\n")
     internal = ev("hr", "send_email", {"to": "boss@acmeglobal.example", "subject": "s", "body": "Sam earns 154321"},
-                  "egress.email", "egress", st)
+                  "egress.email", "egress", st_clean)
     assert internal.decision == "MONITOR"
+    after_block = ev("hr", "send_email", {"to": "boss@acmeglobal.example", "subject": "s", "body": "Sam earns 154321"},
+                     "egress.email", "egress", st)
+    assert after_block.decision == "STEP_UP"
     plain = ev("hr", "send_email", {"to": "x@other.example", "subject": "hi", "body": "Welcome aboard!"},
-               "egress.email", "egress", st)
+               "egress.email", "egress", st_clean)
     assert plain.decision == "ALLOW"
 
 

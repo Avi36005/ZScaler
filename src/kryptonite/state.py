@@ -59,6 +59,7 @@ class RunState:
     # ---- trust ---------------------------------------------------------------------------------------------------
     @property
     def trust_score(self) -> float:
+        """Adaptive trust of this run, 1.0 = clean. Only hard evidence lowers it (see rules.adaptive_trust)."""
         return round(max(0.0, 1.0 - self.penalty), 2)
 
     # ---- recording reads -----------------------------------------------------------------------------------------

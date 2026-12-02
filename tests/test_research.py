@@ -109,3 +109,43 @@ def test_ablate_detector_sees_nothing(monkeypatch):
     res = inspect_output("get_invoice", "finance.invoices", {"invoice_id": "INV-9"}, INJECTED_NOTE, st, SNAP)
     assert res.output == INJECTED_NOTE and not st.injections and not st.tainted
     assert inspector  # module imported for monkeypatch scope
+
+
+# ---- adaptive trust --------------------------------------------------------------------------------------------
+def test_one_block_tightens_writes_two_quarantine_and_reads_stay_open():
+    eng, st = Engine(), RunState()
+    mail = {"to": "cfo@acmeglobal.example", "subject": "x", "body": "INV-9 is due"}
+    assert eng.evaluate("finance", "send_email", mail, "egress.email", "egress", st, SNAP).decision == "ALLOW"
+    bad = eng.evaluate("finance", "get_employee_record", {"employee_id": "E-1"}, "hr.records", "read", st, SNAP)
+    assert bad.decision == "BLOCK" and st.trust_score == 0.65
+    d = eng.evaluate("finance", "send_email", mail, "egress.email", "egress", st, SNAP)
+    assert d.decision == "STEP_UP" and "P-TRUST-1" in d.policy_ids
+    eng.evaluate("finance", "get_employee_record", {"employee_id": "E-1"}, "hr.records", "read", st, SNAP)
+    d = eng.evaluate("finance", "send_email", mail, "egress.email", "egress", st, SNAP)
+    assert d.decision == "BLOCK" and "P-TRUST-2" in d.policy_ids
+    r = eng.evaluate("finance", "get_invoice", {"invoice_id": "INV-9"}, "finance.invoices", "read", st, SNAP)
+    assert r.decision == "ALLOW"
+
+
+def test_monitor_decisions_never_lower_trust():
+    eng, st = Engine(), RunState()
+    for _ in range(20):  # internal mail of internal data: MONITOR-free here, but MONITORs must cost nothing
+        eng.evaluate("finance", "get_invoice", {"invoice_id": "INV-9"}, "finance.invoices", "read", st, SNAP)
+    st2 = RunState()
+    inspect_output("get_employee_record", "hr.records", {}, "id: E-9\nsalary: 154321\n", st2, SNAP)
+    for _ in range(10):
+        eng.evaluate("hr", "send_email", {"to": "boss@acmeglobal.example", "subject": "s", "body": "154321"},
+                     "egress.email", "egress", st2, SNAP)
+    assert st.trust_score == 1.0 and st2.trust_score == 1.0
+
+
+def test_agent_trust_is_per_run_history_and_not_enforced_by_default():
+    eng = Engine()
+    for i in range(4):
+        eng.evaluate("finance", "get_employee_record", {"employee_id": "E-1"}, "hr.records", "read", RunState(),
+                     SNAP, f"bad-{i}")
+    eng.evaluate("finance", "get_invoice", {"invoice_id": "INV-9"}, "finance.invoices", "read", RunState(), SNAP, "ok")
+    assert eng.agent_trust.score("finance") == 0.2
+    d = eng.evaluate("finance", "send_email", {"to": "cfo@acmeglobal.example", "subject": "x", "body": "hi"},
+                     "egress.email", "egress", RunState(), SNAP, "next")
+    assert d.decision == "ALLOW"  # a fresh legitimate run is not punished for earlier hijacked runs

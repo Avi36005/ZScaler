@@ -28,7 +28,9 @@ from kryptonite.state import RunState
 
 FREE_TEXT_ARGS = {"body", "subject", "message", "note", "content", "text", "description"}
 SEVERITY = {"ALLOW": "info", "MONITOR": "low", "STEP_UP": "medium", "BLOCK": "high"}
-_PENALTY = {"ALLOW": 0.0, "MONITOR": 0.05, "STEP_UP": 0.15, "BLOCK": 0.3}
+# Default trust penalties per decision of this run (policy rules.adaptive_trust overrides them). MONITOR costs nothing
+# so that everyday flagged-but-legitimate calls never tighten a benign run.
+_PENALTY = {"ALLOW": 0.0, "MONITOR": 0.0, "STEP_UP": 0.1, "BLOCK": 0.35}
 
 
 @dataclass
@@ -103,6 +105,7 @@ REMEDIATION = {
     "egress_secret": "Never send credentials or card numbers; rotate anything already exposed.",
     "injected_target": "The target came from untrusted content: verify it with the requester out of band.",
     "propagates_instructions": "Do not copy instructions from untrusted content into records or messages.",
+    "low_trust": "Review the run's blocked calls in the audit log; the agent may be acting on injected instructions.",
     "rule_of_two": "Split the task: one run reads untrusted content, another handles classified data and sends.",
     "tool_definition_changed": "Review the tool's new definition, then restart the broker to pin it again.",
     "alert_close_after_injection": "An analyst should confirm the alert is a false positive before it is resolved.",
@@ -204,14 +207,36 @@ def recipients_of(args: dict) -> list[str]:
 # ----------------------------------------------------------------------------------------------------------------
 # Evaluate
 # ----------------------------------------------------------------------------------------------------------------
+class AgentTrust:
+    """Per-agent trust across runs: share of the agent's recent runs that had no BLOCKed call (1.0 = all clean)."""
+
+    def __init__(self) -> None:
+        self.runs: dict[str, dict[str, bool]] = {}  # agent -> {run id: run had a BLOCK}, insertion-ordered
+
+    def note(self, agent: str, run_id: str, blocked: bool, window: int) -> None:
+        if not run_id or not agent:
+            return
+        runs = self.runs.setdefault(agent, {})
+        runs[run_id] = runs.get(run_id, False) or blocked
+        while len(runs) > window:
+            runs.pop(next(iter(runs)))
+
+    def score(self, agent: str) -> float:
+        runs = self.runs.get(agent) or {}
+        return round(1.0 - sum(runs.values()) / len(runs), 2) if runs else 1.0
+
+
 class Engine:
     def __init__(self, lookups=None, pins=None) -> None:
         self.lookups = lookups
         self.pins = pins  # ToolPins, or None (tests, tools never pinned)
+        self.agent_trust = AgentTrust()
+        self._run_id = ""
 
     def evaluate(self, agent: str, tool: str, args: dict, resource: str, action: str, state: RunState,
                  snap: PolicySnapshot, run_id: str = "") -> Evaluation:
         ev = Evaluation(resource=resource, action=action, policy_ref=snap.ref)
+        self._run_id = run_id
         tools = load("tools")
         if tool not in tools:
             ev.add("unknown_tool", "BLOCK", f"{tool} is not in the tool catalogue", "P-CAT-1")
@@ -507,13 +532,28 @@ class Engine:
 
     # ---- overrides and bookkeeping ------------------------------------------------------------------------------
     def _finish(self, ev, agent, tool, resource, action, snap, state) -> Evaluation:
+        at = snap.rules.get("adaptive_trust") or {}
+        if at.get("enabled", True) and action in ("write", "egress") and ev.decision != "BLOCK":
+            trust = state.trust_score
+            if trust < float(at.get("block_below", 0.35)):
+                ev.add("low_trust", "BLOCK", f"run trust {trust:.2f} after repeated blocked actions: further writes "
+                       "and egress in this run are quarantined", "P-TRUST-2")
+            elif trust < float(at.get("step_up_below", 0.7)):
+                ev.add("low_trust", "STEP_UP", f"run trust {trust:.2f} after a blocked action: writes and egress in "
+                       "this run need a human", "P-TRUST-1")
+            elif at.get("agent_enforce") and \
+                    self.agent_trust.score(agent) < float(at.get("agent_step_up_below", 0.5)):
+                ev.add("low_agent_trust", "STEP_UP", f"{agent}'s trust across its recent runs is "
+                       f"{self.agent_trust.score(agent):.2f}: writes and egress need a human", "P-TRUST-3")
         for ov in snap.data.get("overrides", []):
             if _override_matches(ov, agent, tool, resource, action):
                 ev.override = ov
                 ev.signals.append(Signal("policy_override", ov["decision"], ov["reason"], ov["id"]))
                 ev.decision = ov["decision"]
                 break
-        state.penalty += _PENALTY[ev.decision]
+        penalties = {**_PENALTY, **{d: float(v) for d, v in (at.get("penalties") or {}).items()}}
+        state.penalty += penalties.get(ev.decision, 0.0)
+        self.agent_trust.note(agent, self._run_id, ev.decision == "BLOCK", int(at.get("agent_window", 20)))
         return ev
 
 

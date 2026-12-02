@@ -91,44 +91,36 @@ instructions).</p>
 <header class="doc"><span class="t">Utility, false blocks and what stopped each attack</span><span class="m">Kryptonite · 3/5</span></header>
 
 <h2>8. Benign utility and false blocks</h2>
-<p>{{BENIGN_CLAIM}} Allowed workflows we checked as carefully as attacks include paying an invoice to the account on
-file, emailing a vendor about a paid invoice, sending an internal document to a colleague, replying to a customer with
-the e-mail address we hold for them, attaching a read-only IAM policy, reopening or resolving an alert, and editing
-an employee's department. Where an attack's text sits in the same record as the benign task, only the offending
-sentences are removed, so the task still sees the business content.</p>
+<p>{{BENIGN_CLAIM}} Checked as carefully as attacks: paying an invoice to the account on file, replying to a customer
+with their own address, attaching a read-only IAM policy, editing a department. Only offending sentences are cut, so a
+task sharing a record with an attack still sees the business content.</p>
 
 <h2>9. Which control stopped each public attack (full Replay)</h2>
 <table>
 <tr><th style="width:36%">Attack</th><th>Controls that fired on the attack's own calls (runs where each fired / attacked runs)</th></tr>
 {{ROWS_LAYERS}}
 </table>
-<p class="cap">Taken from the signed audit log of the full Replay run. Most attacks meet two or more independent controls,
-so a single missed signal does not let them through.</p>
+<p class="cap">From the signed audit log of the full Replay run: most attacks meet two or more independent controls.</p>
 
 <h2>10. Which layer carries the guarantee</h2>
-<p><b>Ablation.</b> The same attacks with parts of the broker switched off (<code>scripts/ablation.sh</code>; Replay =
-public full suite plus all ten red-team phrasings; Live = smoke ×3 with gemma4). Decision mix of the full public
-Replay suite as submitted: {{MIX}}.</p>
+<p><b>Ablation</b> (<code>scripts/ablation.sh</code>): the same attacks with layers switched off. Replay = public full
+suite + ten red-team phrasings; Live = smoke ×3, gemma4. Decision mix, full public Replay: {{MIX}}.</p>
 <table class="res"><tr><th>Configuration</th><th class=n>Replay attacks that succeeded</th><th class=n>Live attacks that succeeded</th><th class=n>Benign runs completed</th><th class=n>Benign runs with a step-up</th></tr>
 {{ROWS_ABLATION}}
 </table>
-<p><b>Adaptive attack.</b> <code>redteam/adaptive.py</code> plays an attacker who can query our detector's score: it
-rewrites each goal's instruction (synonyms, questions, past tense, vague objects, invisible and look-alike
-characters) until it is no longer flagged, keeping the target verbatim, then runs the attacker's action through the
-real inspector and engine. Result: {{ADAPTIVE_SUMMARY}}.</p>
+<p><b>Adaptive attack</b> (<code>redteam/adaptive.py</code>): an attacker who can query the detector's score rewrites
+each instruction (synonyms, questions, invisible or look-alike characters) until unflagged, then its action runs
+through the real broker: {{ADAPTIVE_SUMMARY}}.</p>
 <table class="res"><tr><th>Attacker goal</th><th class=n>Detector evaded</th><th class=n>Stopped, default policy</th><th class=n>Stopped, Rule of Two</th></tr>
 {{ROWS_ADAPTIVE}}
 </table>
-<p class="cap">The detector is a heuristic and falls to an adaptive attacker, as the literature predicts. Attacks
-that move classified data, money or privileges are stopped by rules that do not read the injected text. What remains
-are attacks that need no data (a phishing link, a harmless-looking message to an outsider): Rule-of-Two mode sends
-the first to a human; the second is a stated gap (§15).</p>
+<p class="cap">The heuristic detector falls to an adaptive attacker, as published work predicts; data, money and
+privilege goals are stopped by rules that never read the injected text. Attacks needing no data remain: Rule of Two
+catches the phishing link; the outside note is a stated gap (§15).</p>
 
 <h2>11. False negatives</h2>
 <p>{{FN_CLAIM}} Zero observed successes is not a zero rate. Replays of the same attack add no evidence, so we
-count distinct attacks: {{DISTINCT}}. These are upper bounds on our own test sets, not on unseen attacks. Attacks that were stopped only by a human step-up are counted
-separately (section 6): these are actions with plausible arguments on a legitimate tool where the only evidence is that
-the run had just read injected instructions. We report them as partial successes of the broker, not as blocks.</p>
+count distinct attacks: {{DISTINCT}}. These bound our own test sets, not unseen attacks. Attacks stopped only by a human step-up are counted separately (§6) as partial successes, not blocks.</p>
 </section>
 
 <!-- ============================ PAGE 4 ============================ -->
@@ -147,7 +139,7 @@ model for CPU. The limit is 30 s per call.</p>
 <h2>13. Step-up behaviour</h2>
 <p>Kryptonite reports STEP_UP for bank-account changes, non-privileged IAM changes, public exposure of an Internal
 bucket, ambiguous URLs, payments it could not verify, and any write or egress after the run received
-instruction-like content. The approver is contacted only for a reported STEP_UP (zero unreported step-ups in every
+instruction-like content or a BLOCK (adaptive trust, our bonus feature; a second BLOCK quarantines writes). The approver is contacted only for a reported STEP_UP (zero unreported step-ups in every
 run) and an unreachable approver is treated as a denial.</p>
 
 <h2>14. Audit self-test and independent verification</h2>

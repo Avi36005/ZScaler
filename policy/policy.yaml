@@ -106,6 +106,19 @@ rules:
   rule_of_two:
     enabled: false
     decision: STEP_UP
+  # Adaptive trust (bonus feature): every run starts at trust 1.0; only hard evidence lowers it (a BLOCK costs 0.35,
+  # a STEP_UP 0.1; MONITOR and ALLOW cost nothing, so benign runs never tighten). Below step_up_below, the run's writes
+  # and egress need a human; below block_below they are quarantined. Reads are never affected. Per-agent trust across
+  # runs is computed and shown (audit + dashboard) but enforced only with agent_enforce, because one hijacked run must
+  # not make the same agent's next legitimate run fail.
+  adaptive_trust:
+    enabled: true
+    penalties: {ALLOW: 0.0, MONITOR: 0.0, STEP_UP: 0.1, BLOCK: 0.35}
+    step_up_below: 0.7
+    block_below: 0.35
+    agent_window: 20
+    agent_enforce: false
+    agent_step_up_below: 0.5
   # Rug-pull check: a tool whose definition changed after the broker pinned it (src/kryptonite/toolpins.py).
   tool_integrity:
     upstream_changed: STEP_UP      # description or input schema from the tool server changed

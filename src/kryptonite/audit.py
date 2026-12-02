@@ -310,7 +310,7 @@ def to_ecs(rec: dict) -> dict:
             k: rec.get(k)
             for k in (
                 "record_type", "decision", "resource", "action", "classification", "signals", "remediation",
-                "approved", "executed", "args", "trust_score", "prev_hash", "kid",
+                "approved", "executed", "args", "trust_score", "agent_trust", "prev_hash", "kid",
             )
             if k in rec
         },

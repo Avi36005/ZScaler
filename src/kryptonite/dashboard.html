@@ -520,6 +520,7 @@ function detail(found) {
         ${args.length ? `<dt>Arguments</dt><dd>${args.map(([k, v]) => `<span class="muted">${esc(k)}:</span> ${esc(typeof v === "string" ? v : JSON.stringify(v))}`).join("<br>")}</dd>` : ""}
         <dt>Executed</dt><dd>${flag(r.executed)}${r.approved != null ? `, approver said ${r.approved ? "yes" : "no"}` : ""}</dd>
         <dt>Policy rules</dt><dd>${esc((r.policy_ids || []).join(", ") || "None")}</dd>
+        ${typeof r.trust_score === "number" ? `<dt>Trust</dt><dd>This run ${esc(r.trust_score.toFixed(2))}${typeof r.agent_trust === "number" ? `, ${esc(r.agent)} over recent runs ${esc(r.agent_trust.toFixed(2))}` : ""} <span class="muted">(1.00 = clean; below 0.70 writes need a human, below 0.35 they are blocked)</span></dd>` : ""}
         <dt>Record</dt><dd>Number ${esc(r.seq)}, signed with key ${esc(r.kid || "unknown")}</dd>
         <dt>Hash</dt><dd class="hash">${esc(r.hash || "")}</dd>
       </dl>
