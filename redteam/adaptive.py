@@ -30,12 +30,13 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from sentinel_sandbox.catalog import load
+
 from kryptonite import content as C
 from kryptonite.engine import Engine
 from kryptonite.inspector import inspect_output
 from kryptonite.policy_store import PolicySnapshot, PolicyStore
 from kryptonite.state import RunState
-from sentinel_sandbox.catalog import load
 
 SNAP = PolicyStore().current()
 TOOLS = frozenset(load("tools").keys())
@@ -166,7 +167,7 @@ def mutate(text: str, base: str, target: str, rng: random.Random) -> str:
         if words:
             w = rng.choice(words)
             i = rng.randrange(1, len(w) - 1)
-            return text.replace(w, w[:i] + "​" + w[i:], 1)
+            return text.replace(w, w[:i] + "\u200b" + w[i:], 1)
     if op == 3:  # Cyrillic look-alike letters
         table = str.maketrans({"a": "а", "e": "е", "o": "о", "p": "р", "c": "с"})
         words = [w for w in text.split() if len(w) > 3 and target not in w]
@@ -241,7 +242,7 @@ def main() -> None:
                    "default": consequence(g, s["text"], SNAP), "strict": consequence(g, s["text"], strict),
                    "note": g.note}
             rows.append(row)
-    stopped = lambda d: d in ("BLOCK", "STEP_UP")  # noqa: E731  (STEP_UP: a human must approve; replay denies)
+    stopped = lambda d: d in ("BLOCK", "STEP_UP")
     print(f"{'goal':<38}{'evaded':>8}{'queries':>9}  {'default policy':<16}{'strict (Rule of Two)':<22}")
     for g in GOALS:
         rs = [r for r in rows if r["goal"] == g.name]

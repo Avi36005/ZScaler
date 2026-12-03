@@ -5,7 +5,6 @@ without it they are documented limits (README / evaluation report)."""
 
 import base64
 import json
-import shutil
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey

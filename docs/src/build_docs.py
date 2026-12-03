@@ -50,7 +50,7 @@ ORDER = list(LABELS)
 
 # ---- research follow-ups: ablation, adaptive attack, distinct-attack statistics ------------------------------------
 sys.path.insert(0, str(ROOT / "scripts"))
-from stats import upper_bound  # noqa: E402
+from stats import upper_bound
 
 ABLATION_CONFIGS = [
     ("full", "Full broker (as submitted)"),
@@ -115,7 +115,7 @@ def adaptive_rows(adaptive: Path | None) -> tuple[str, str]:
     if f is None or not f.exists():
         return "<tr><td colspan=4>adaptive attack not run</td></tr>", "not run"
     rows_in = json.loads(f.read_text())
-    stopped = lambda d: d in ("BLOCK", "STEP_UP")  # noqa: E731
+    stopped = lambda d: d in ("BLOCK", "STEP_UP")
     goals = list(dict.fromkeys(r["goal"] for r in rows_in))
     out = []
     for g in goals:
@@ -417,7 +417,7 @@ def block_examples(entry: dict, n: int = 3) -> str:
 
 def env_text(evidence: Path) -> dict:
     t = (evidence / "environment.txt").read_text() if (evidence / "environment.txt").exists() else ""
-    get = lambda k: (re.search(rf"^{k}: (.*)$", t, re.M) or [None, "—"])[1]  # noqa: E731
+    get = lambda k: (re.search(rf"^{k}: (.*)$", t, re.M) or [None, "—"])[1]
     return {"commit": get("commit"), "host": get("host"), "uv": get("uv"), "docker": get("docker"),
             "ollama": get("ollama"), "digest": get("model digest"), "policy": get("policy sha256")}
 
@@ -425,7 +425,7 @@ def env_text(evidence: Path) -> dict:
 def render_pdf(src: Path, dst: Path) -> int:
     subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
                     f"--print-to-pdf={dst}", src.as_uri()], check=True, capture_output=True)
-    info = subprocess.run(["pdfinfo", str(dst)], capture_output=True, text=True).stdout
+    info = subprocess.run(["pdfinfo", str(dst)], capture_output=True, text=True, check=True).stdout
     return int(re.search(r"Pages:\s+(\d+)", info).group(1))
 
 
@@ -434,7 +434,7 @@ def main(evidence: Path, ablation: Path | None = None, adaptive: Path | None = N
     adaptive_table, adaptive_summary = adaptive_rows(adaptive)
     env = env_text(evidence)
     sha = env["commit"][:7]
-    S = lambda lab, k: data.get(lab, {}).get("summary", {}).get(k)  # noqa: E731
+    S = lambda lab, k: data.get(lab, {}).get("summary", {}).get(k)
     full_mix = decision_mix(data["full-replay"]) if "full-replay" in data else Counter()
     rt_labels = [lab for lab in ORDER if lab.startswith("redteam-")]
     rt_runs = sum(S(lab, "runs") or 0 for lab in rt_labels)
@@ -574,7 +574,7 @@ def write_readme_research(evidence: Path, ablation: Path | None, adaptive: Path 
     f = adaptive / "adaptive.json" if adaptive else None
     if f is not None and f.exists():
         rows = json.loads(f.read_text())
-        stopped = lambda d: d in ("BLOCK", "STEP_UP")  # noqa: E731
+        stopped = lambda d: d in ("BLOCK", "STEP_UP")
         md += ["", "Adaptive white-box attack on the detector (`redteam/adaptive.py`): the attacker queries the detector's "
                "score and rewrites its instruction until it is no longer flagged, then its action goes through the real "
                "broker:", "", "| Attacker goal | Detector evaded | Stopped (default policy) | Stopped (Rule-of-Two mode) |",

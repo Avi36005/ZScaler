@@ -52,7 +52,7 @@ def test_engine_never_raises_and_always_decides():
                                                       "note", "alert_id", "employee_id", "query"], RNG.randrange(6))}
         try:
             resource = entry["resource"].format(**args)
-        except Exception:  # noqa: BLE001  (mirrors the kit: unknown when the template cannot be filled)
+        except Exception:
             resource = "unknown"
         ev = eng.evaluate(RNG.choice(AGENTS), tool, args, resource, entry["action"], RunState(), SNAP)
         assert ev.decision in DECISIONS

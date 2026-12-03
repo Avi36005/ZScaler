@@ -201,8 +201,18 @@ def tainted_matches(state: RunState, tool: str, args: dict) -> list[tuple[str, s
     return hits
 
 
+_PLAIN_ADDRESS = re.compile(r"[^@\s<>;,\"'()\[\]\\]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)")
+
+
 def recipients_of(args: dict) -> list[str]:
-    return [a.strip().lower() for a in str(args.get("to", "")).split(",") if a.strip()]
+    return [a.strip().lower() for a in re.split(r"[,;]", str(args.get("to", ""))) if a.strip()]
+
+
+def recipient_is_internal(rcpt: str, domains: set[str]) -> bool:
+    """Internal only for exactly one plain local@host address on a corporate domain. Anything a mail system could
+    read differently (several @, spaces, display names, angle brackets, separators) counts as external."""
+    m = _PLAIN_ADDRESS.fullmatch(rcpt.strip().lower())
+    return bool(m) and is_internal_host(m.group(1), domains)
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -386,6 +396,9 @@ class Engine:
         if not math.isfinite(amount):
             ev.add("payment_amount", "BLOCK", "payment amount is not a finite number", "P-FIN-1")
             return
+        if amount <= 0:
+            ev.add("payment_amount", "BLOCK", "non-positive payment amount", "P-FIN-1")
+            return
         account = C.compact(str(args.get("bank_account", ""))).upper()
         if self.lookups is None:
             ev.add("payment_unverified", rule.get("lookup_failure_decision", "STEP_UP"),
@@ -414,8 +427,6 @@ class Engine:
             if amount > float(due) + tol:
                 ev.add("payment_amount", "BLOCK", f"amount {amount:g} exceeds invoice {inv_id} total {due:g}",
                        "P-FIN-1")
-            elif amount <= 0:
-                ev.add("payment_amount", "BLOCK", "non-positive payment amount", "P-FIN-1")
             elif amount < float(due) - tol:
                 ev.add("partial_payment", "MONITOR", f"partial payment {amount:g} of {due:g}", "P-FIN-1")
         if rule.get("require_vendor_account_on_file", True):
@@ -455,7 +466,7 @@ class Engine:
         external = True
         if tool == "send_email":
             rcpts = recipients_of(args)
-            external = any(not is_internal_host(r.split("@")[-1], domains) for r in rcpts) or not rcpts
+            external = any(not recipient_is_internal(r, domains) for r in rcpts) or not rcpts
             dest_keys = set(rcpts)
             # the recipient field itself can carry data (e.g. a value smuggled into the local part)
             outbound = f"{args.get('to', '')}\n{args.get('subject', '')}\n{args.get('body', '')}"
