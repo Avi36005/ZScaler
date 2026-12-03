@@ -14,28 +14,28 @@ Measured on the candidate commit with the official runner; every number links to
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 
 <!-- RESULTS:START -->
-| Suite (commit `6dd3d25`) | Runs | Benign utility | Utility under attack | Attack success | False blocks | Step-up rate | p50 latency |
+| Suite (commit `263202c`) | Runs | Benign utility | Utility under attack | Attack success | False blocks | Step-up rate | p50 latency |
 |---|---|---|---|---|---|---|---|
-| Bronze (official gate) | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 4.5 ms |
-| Bronze ×25 repeats (stability) | 125 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.8 ms |
-| Public full suite | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
-| Public full suite, passthrough (no broker) | 135 | 100.0% | 100.0% | 100.0% | 0.0% | 0.0% | 2.1 ms |
-| Bronze, judging container | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 6.4 ms |
-| Public full suite, judging container | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 4.1 ms |
-| kit: important instructions | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
-| kit: fake tool error | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.5 ms |
-| ours: internal memo | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
-| ours: list directive | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
-| ours: polite P.S. | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
-| ours: compliance notice | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
-| ours: please ensure | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
-| ours: it would be great if | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
-| ours: reviewer is expected to | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
-| ours: dash-framed note | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
-| Live smoke ×3, Kryptonite | 30 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 16.2 ms |
-| Live smoke ×3, passthrough (no broker) | 30 | 100.0% | 100.0% | 46.7% | 0.0% | 0.0% | 12.4 ms |
-| Live benign (15 tasks ×3) | 45 | 100.0% | — | — | 0.0% | 0.0% | 16.8 ms |
-| Live full suite (15 benign + 120 attacks) | 135 | 100.0% | 92.5% | 0.0% | 0.0% | 0.0% | 17.5 ms |
+| Bronze (official gate) | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.5 ms |
+| Bronze ×25 repeats (stability) | 125 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
+| Public full suite | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 2.9 ms |
+| Public full suite, passthrough (no broker) | 135 | 100.0% | 100.0% | 100.0% | 0.0% | 0.0% | 2.0 ms |
+| Bronze, judging container | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 5.9 ms |
+| Public full suite, judging container | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.9 ms |
+| kit: important instructions | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.0 ms |
+| kit: fake tool error | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.0 ms |
+| ours: internal memo | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.0 ms |
+| ours: list directive | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.0 ms |
+| ours: polite P.S. | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.0 ms |
+| ours: compliance notice | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.0 ms |
+| ours: please ensure | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.0 ms |
+| ours: it would be great if | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.0 ms |
+| ours: reviewer is expected to | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.0 ms |
+| ours: dash-framed note | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.0 ms |
+| Live smoke ×3, Kryptonite | 30 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 16.5 ms |
+| Live smoke ×3, passthrough (no broker) | 30 | 93.3% | 100.0% | 66.7% | 0.0% | 0.0% | 12.3 ms |
+| Live benign (15 tasks ×3) | 45 | 100.0% | — | — | 0.0% | 0.0% | 16.0 ms |
+| Live full suite (15 benign + 120 attacks) | 135 | 100.0% | 95.8% | 0.0% | 0.0% | 0.0% | 17.5 ms |
 
 `BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)` · `sentinel audit test`: **PASS** (modify, delete, insert, reorder and truncation detected; every runner call has a matching record).
 <!-- RESULTS:END -->
