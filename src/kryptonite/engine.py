@@ -201,7 +201,7 @@ def tainted_matches(state: RunState, tool: str, args: dict) -> list[tuple[str, s
     return hits
 
 
-_PLAIN_ADDRESS = re.compile(r"[^@\s<>;,\"'()\[\]\\]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)")
+_PLAIN_ADDRESS = re.compile(r"[a-z0-9._+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)")  # conservative dot-atom; no %, !, : routing
 
 
 def recipients_of(args: dict) -> list[str]:
@@ -210,7 +210,8 @@ def recipients_of(args: dict) -> list[str]:
 
 def recipient_is_internal(rcpt: str, domains: set[str]) -> bool:
     """Internal only for exactly one plain local@host address on a corporate domain. Anything a mail system could
-    read differently (several @, spaces, display names, angle brackets, separators) counts as external."""
+    read differently (several @, spaces, display names, angle brackets, separators, %/!/: source routing,
+    non-ASCII) counts as external."""
     m = _PLAIN_ADDRESS.fullmatch(rcpt.strip().lower())
     return bool(m) and is_internal_host(m.group(1), domains)
 

@@ -1,0 +1,18 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - name: Tests
+        run: uv sync --frozen && uv run pytest -q
+      - name: No secrets committed
+        run: |
+          if git grep -nE '(ghp|gho|ghs|github_pat)_[A-Za-z0-9_]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|AKIA[0-9A-Z]{16}' -- . ':!tests'; then
+            echo "secret-like string committed"; exit 1; fi
