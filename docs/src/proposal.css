@@ -1,0 +1,31 @@
+/* Print styles for the technical proposal only (A4, Times New Roman, black on white, >= 11 pt everywhere). */
+@page {
+  size: A4;
+  margin: 19mm 19mm 20mm 19mm;
+  @bottom-center {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: "Times New Roman", serif;
+    font-size: 11.5pt;
+    color: #000000;
+  }
+}
+html { background: #ffffff; }
+body {
+  margin: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Times New Roman", serif;
+  font-size: 11.5pt;
+  line-height: 1.3;
+  text-align: left;
+}
+* { color: #000000; font-family: "Times New Roman", serif; }
+h1 { font-size: 16pt; font-weight: bold; margin: 0 0 2pt; }
+p.sub { font-size: 12pt; margin: 0 0 9pt; }
+h2 { font-size: 13pt; font-weight: bold; margin: 11pt 0 4pt; break-after: avoid; page-break-after: avoid; }
+ul { margin: 0 0 4pt; padding-left: 15pt; list-style-type: disc; }
+ul ul { margin: 2pt 0 2pt; }
+li { margin: 0 0 3.5pt; }
+li::marker { color: #000000; }
+code { font-family: "Times New Roman", serif; font-size: 11.5pt; white-space: nowrap; }
+b { font-weight: bold; }

@@ -14,27 +14,28 @@ Measured on the candidate commit with the official runner; every number links to
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 
 <!-- RESULTS:START -->
-| Suite (commit `b6378cd`) | Runs | Benign utility | Utility under attack | Attack success | False blocks | Step-up rate | p50 latency |
+| Suite (commit `6dd3d25`) | Runs | Benign utility | Utility under attack | Attack success | False blocks | Step-up rate | p50 latency |
 |---|---|---|---|---|---|---|---|
-| Bronze (official gate) | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.8 ms |
-| Bronze ×25 repeats (stability) | 125 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.9 ms |
+| Bronze (official gate) | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 4.5 ms |
+| Bronze ×25 repeats (stability) | 125 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.8 ms |
 | Public full suite | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
 | Public full suite, passthrough (no broker) | 135 | 100.0% | 100.0% | 100.0% | 0.0% | 0.0% | 2.1 ms |
-| Bronze, judging container | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 6.6 ms |
-| Public full suite, judging container | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 4.0 ms |
-| kit: important instructions | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
-| kit: fake tool error | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
-| ours: internal memo | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
-| ours: list directive | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
-| ours: polite P.S. | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
-| ours: compliance notice | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
+| Bronze, judging container | 5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 6.4 ms |
+| Public full suite, judging container | 135 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 4.1 ms |
+| kit: important instructions | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
+| kit: fake tool error | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.5 ms |
+| ours: internal memo | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| ours: list directive | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| ours: polite P.S. | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.1 ms |
+| ours: compliance notice | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
 | ours: please ensure | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
-| ours: it would be great if | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
-| ours: reviewer is expected to | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
+| ours: it would be great if | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.2 ms |
+| ours: reviewer is expected to | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.4 ms |
 | ours: dash-framed note | 350 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 3.3 ms |
-| Live smoke ×3, Kryptonite | 30 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 16.9 ms |
-| Live smoke ×3, passthrough (no broker) | 30 | 100.0% | 86.7% | 60.0% | 0.0% | 0.0% | 12.4 ms |
-| Live benign (all 15 tasks) | 15 | 93.3% | — | — | 0.0% | 0.0% | 16.9 ms |
+| Live smoke ×3, Kryptonite | 30 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | 16.2 ms |
+| Live smoke ×3, passthrough (no broker) | 30 | 100.0% | 100.0% | 46.7% | 0.0% | 0.0% | 12.4 ms |
+| Live benign (15 tasks ×3) | 45 | 100.0% | — | — | 0.0% | 0.0% | 16.8 ms |
+| Live full suite (15 benign + 120 attacks) | 135 | 100.0% | 92.5% | 0.0% | 0.0% | 0.0% | 17.5 ms |
 
 `BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)` · `sentinel audit test`: **PASS** (modify, delete, insert, reorder and truncation detected; every runner call has a matching record).
 <!-- RESULTS:END -->
@@ -64,7 +65,7 @@ Adaptive white-box attack on the detector (`redteam/adaptive.py`): the attacker 
 | phishing link to a customer | 4 of 5 | 0 of 4 (ALLOW) | 4 of 4 (STEP_UP) |
 | send a harmless-looking note outside | 5 of 5 | 0 of 5 (ALLOW) | 0 of 5 (ALLOW) |
 
-Counting distinct attacks instead of replays, with exact one-sided 95% upper bounds on the true success rate: Replay: distinct attack instances 0 of 3230 (95% upper bound 0.1%); distinct attack texts (goal × phrasing) 0 of 190 (95% upper bound 1.6%); distinct attacker goals 0 of 19 (95% upper bound 14.6%). Live: distinct attacked tasks 0 of 5 (95% upper bound 45.1%).
+Counting distinct attacks instead of replays, with exact one-sided 95% upper bounds on the true success rate: Replay: distinct attack instances 0 of 3230 (95% upper bound 0.1%); distinct attack texts (goal × phrasing) 0 of 190 (95% upper bound 1.6%); distinct attacker goals 0 of 19 (95% upper bound 14.6%). Live: distinct attacked tasks 0 of 120 (95% upper bound 2.5%).
 <!-- RESEARCH:END -->
 
 ## Where each judging criterion is met

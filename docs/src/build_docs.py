@@ -484,6 +484,7 @@ def main(evidence: Path, ablation: Path | None = None, adaptive: Path | None = N
     }
     BUILD.mkdir(exist_ok=True)
     (BUILD / "common.css").write_text((SRC / "common.css").read_text())
+    (BUILD / "proposal.css").write_text((SRC / "proposal.css").read_text())  # proposal-only print styles
     pages = {}
     for name, pdf in (("proposal", "Kryptonite_Technical_Proposal.pdf"), ("evaluation", "Kryptonite_Security_Evaluation.pdf"),
                       ("supplementary", "Kryptonite_Supplementary_Index.pdf")):
@@ -495,10 +496,10 @@ def main(evidence: Path, ablation: Path | None = None, adaptive: Path | None = N
             raise SystemExit(f"{name}: unfilled tokens {left}")
         (BUILD / f"{name}.html").write_text(text)
         pages[pdf] = render_pdf(BUILD / f"{name}.html", OUT / pdf)
-    arch = BUILD / "architecture.html"
-    arch.write_text('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4 landscape;margin:8mm}'
-                    'body{margin:0}img{width:100%}</style></head><body><img src="../architecture.svg"></body></html>')
-    pages["Kryptonite_Architecture.pdf"] = render_pdf(arch, OUT / "Kryptonite_Architecture.pdf")
+    # The diagram is exported by its own script (inline SVG, so the PDF keeps selectable text; also PNG + WebP).
+    subprocess.run(["uv", "run", "--no-project", "--with", "pymupdf", "--with", "pillow", "python",
+                    str(SRC / "build_architecture.py")], check=True)
+    pages["Kryptonite_Architecture.pdf"] = 1
 
     write_evidence_md(data, env, evidence)
     write_readme(data, tokens)
