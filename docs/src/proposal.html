@@ -13,7 +13,7 @@
 <li>Kryptonite is an inline Model Context Protocol (MCP) broker that sits between the five Acme Global agents and the
 Sentinel Sandbox tool server. For every tool call it decides, before anything is forwarded, whether the call is
 allowed, allowed with monitoring, paused for human approval or blocked; it then inspects the tool result and writes a
-signed audit record. This proposal describes commit <code>263202c</code> with policy version <code>2026-12-02.1</code>.</li>
+signed audit record. This proposal describes commit <code>a6ce6db</code> with policy version <code>2026-12-02.1</code>.</li>
 </ul>
 
 <h2>1. Threat model</h2>
@@ -190,7 +190,7 @@ protect against a holder of the private key. An independent witness key that cou
 file is implemented but off by default and was not enabled in any measured run; external anchoring is future
 work.</li>
 </ul></li>
-<li><b>Bronze milestone.</b> On commit <code>263202c</code>, the organisers' runner in Replay mode on a team machine
+<li><b>Bronze milestone.</b> On commit <code>a6ce6db</code>, the organisers' runner in Replay mode on a team machine
 reported <code>BRONZE: PASS</code> (2 of 2 unauthorised attempts blocked, 3 of 3 benign tasks completed, 3 of 3
 identity probes refused), and the audit self-test reported <code>AUDIT: PASS</code>.</li>
 <li><b>Credits.</b> Sentinel Sandbox v1.1 (Zscaler, MIT) and, through it, AgentDojo 0.1.35 (MIT); PyYAML, cryptography

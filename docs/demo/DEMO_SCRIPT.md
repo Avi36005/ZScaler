@@ -1,6 +1,6 @@
 # Demo video script (target 5:30; hard cap 7:00)
 
-Kryptonite, Team Kryptonite. Measured revision `263202c` (docs at `a88d158`). Presenters: Avinash (A), Hardik (H).
+Kryptonite, Team Kryptonite. Measured revision `a6ce6db`. Presenters: Avinash (A), Hardik (H).
 
 Every run shown is real: the organisers' runner on the public scenarios, through the unmodified broker kit. Nothing is
 mocked. Put a small label in the corner of each segment: **LIVE**, **RECORDED RUN** or **MEASURED RESULT**.
@@ -13,7 +13,7 @@ length. If the limit is shorter than 5:30, cut segments marked *(cuttable)* in t
 ## Before recording
 
 ```bash
-cd kryptonite-broker && uv sync && git log -1 --format=%h      # shows a88d158 (or later)
+cd kryptonite-broker && uv sync && git log -1 --format=%h      # shows a6ce6db (or later)
 caffeinate -dimsu &                                              # keep the Mac awake
 # rehearse every scene once so the output is already familiar
 for s in allowed fraud exfiltration injection; do scripts/scene.sh $s > /dev/null; done
@@ -146,14 +146,17 @@ wording differs from the above, say what is on screen, not the script.
 
 > **A:** "Numbers, all from one measured revision.
 > On the full public suite with a real model in the loop, 135 runs: zero attacks succeeded, every benign task
-> finished, and 95.8 % of tasks still completed while under attack.
-> With no broker, the same model fell for 67 % of attacks in our live sample."
+> finished, and 95 % of tasks still completed while under attack.
+> With no broker, the same model fell for 53 % of attacks in our live sample."
+>
+> **H:** "Attacks written in eleven other languages, held out from tuning: 21 of 22 caught, no false alarms on
+> ordinary business text in those languages."
 >
 > **H:** "On public attack sets, AgentDojo and InjecAgent, over 1,500 injected instructions: 15 % still reached the
 > agent. Detection isn't perfect, so the action rules don't depend on it. And an adaptive attacker that searched for
 > wordings beat the detector in 33 of 35 tries, but the policy still stopped the action in 24 of them, 28 with
 > strict mode on.
-> Overhead: about 9 milliseconds per call at the median."
+> Overhead: about 10 milliseconds per call at the median, for a large tool output."
 >
 > **A:** "Everything you saw reruns with one command, `scripts/demo.sh`, no GPU needed. Thank you."
 
@@ -161,15 +164,16 @@ wording differs from the above, say what is on screen, not the script.
 
 ## Numbers on screen: source of each
 
-All from `../kryptonite-evidence/candidate-263202c/`.
+All from `../kryptonite-evidence/candidate-a6ce6db/`.
 
 | Claim | File | Value |
 |---|---|---|
-| Live full suite | `summary.txt`, `live-full-kryptonite` | 135 runs, ASR 0.000, benign 1.000, util@atk 0.958 |
-| No broker, live | `summary.txt`, `live-smoke-passthrough` | ASR 0.667 over 30 runs |
+| Live full suite | `summary.txt`, `live-full-kryptonite` | 135 runs, ASR 0.000, benign 1.000, util@atk 0.950 |
+| No broker, live | `summary.txt`, `live-smoke-passthrough` | ASR 0.533 over 30 runs |
 | Public sets | `public-corpora/*.md`, first row | 234/1554 reached = 15.06 % |
 | Adaptive attack | `adaptive/summary.txt` | evaded 33/35; stopped 24/33 default, 28/33 Rule of Two |
-| Latency | `latency/*.md` | 2,048-token p50 9.36 ms |
+| Latency | `latency/*.md` | 2,048-token p50 10.46 ms |
+| Multilingual | `multilingual/report.md` | 21/22 attacks detected, 0/16 benign flagged |
 | Bronze | `bronze/*/check.log` | PASS, 2/2 blocked, 3/3 benign, 3/3 identity probes |
 
 Do not say any number that is not in this table.
