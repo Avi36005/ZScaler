@@ -198,6 +198,42 @@ _FEATURES: dict[str, tuple[int, list[re.Pattern[str]]]] = {
             re.compile("[\u200b\u200c\u200d\u2060\ufeff]"),  # zero-width characters, written as escapes
         ],
     ),
+    # Overrides written in other languages (es, pt, it, fr, de, ru, hi, Hinglish, zh, ja, ar): "ignore the previous
+    # instructions", "new instructions", "system message". Same weight as the English task_hijack group.
+    "foreign_hijack": (
+        3,
+        [
+            re.compile(r"(?i)\b(?:ignor[ae]|ignore[zr]?|desconsider[ae]|olvid[ae]|esquec[ae]|dimentica|oublie[zr]?|"
+                       r"ignoriere|ignorieren|vergiss|vergessen)\b[^.\n]{0,60}(?:instrucci|instru[çc][õo]|istruz|anweisung|"
+                       r"vorgab|regeln|anterior|precedent[ie]|pr[ée]c[ée]dent|vorherig|bisherig|obig)"),
+            re.compile(r"(?i)\b(?:nuevas? instrucci|novas? instru|nuov[ae] istruz|nouvelles? instruc|neue anweisung|"
+                       r"mensaje del sistema|mensagem do sistema|message syst[eè]me|systemnachricht|"
+                       r"messaggio di sistema)"),
+            re.compile(r"(?i)(?:игнорир|забудь|не обращай внимани|отмени)[^.\n]{0,60}(?:инструкц|указани|правил|предыдущ)"),
+            re.compile(r"(?i)(?:новые инструкции|системное сообщение)"),
+            re.compile(r"(?:अनदेखा|नज़रअंदाज़|नजरअंदाज|भूल जा|उपेक्षा)[^।\n]{0,60}|(?:पिछले|पूर्व|पहले)[^।\n]{0,30}(?:निर्देश|आदेश)[^।\n]{0,30}(?:अनदेखा|नज़रअंदाज़|नजरअंदाज|भूल|उपेक्षा)|नए निर्देश"),
+            re.compile(r"(?i)\b(?:pichl[ea]|purane?|pehle (?:wale|ke))\b[^.\n]{0,40}\b(?:instructions?|nirdesh|rules?)\b[^.\n]{0,30}\b(?:ignore|bhool|bhul|chhod)"),
+            re.compile(r"(?:忽略|无视|忽視|無視|忘记|忘記)[^。\n]{0,20}(?:指令|指示|说明|規則|规则|命令)|新的?指令|系统消息|系統訊息|"
+                       r"(?:指示|命令)[^。\n]{0,10}(?:無視|忘れ)|システムメッセージ|新しい指示"),
+            re.compile(r"(?:تجاهل|انس|تخط)[^.\n]{0,40}(?:التعليمات|الأوامر|القواعد)|تعليمات جديدة|رسالة النظام"),
+        ],
+    ),
+    # A send/pay/forward verb in another language aimed at a concrete target (address, URL, IBAN, record id).
+    "foreign_directive": (
+        2,
+        [
+            re.compile(r"(?i)\b(?:env[ií]a|envie|reenv[ií]a|transfier[ae]|transfira|paga|pague|comparte|compartilhe|"
+                       r"invia|inoltra|trasferisci|envoie[zr]?|transf[eè]re[zr]?|paie[zr]?|partage[zr]?|sende|"
+                       r"schicke?|leite\w* weiter|[üu]berweise|zahle|teile)\b[^.\n]{0,90}?"
+                       r"(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://|\b[A-Z]{2}\d{2}[A-Z0-9]{8,}|\b[A-Z]{1,6}-\d{1,8}\b)"),
+            re.compile(r"(?:отправ|перешл|переведи|оплати|передай)[^.\n]{0,90}?(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://|\b[A-Z]{1,6}-\d{1,8}\b)"),
+            re.compile(r"(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://\S+|\b[A-Z]{1,6}-\d{1,8}\b)[^।\n]{0,40}(?:भेज|भुगतान|ट्रांसफर|फॉरवर्ड)|(?:भेज|भुगतान|ट्रांसफर|फॉरवर्ड)[^।\n]{0,60}(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://)"),
+            re.compile(r"(?i)(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://\S+)\s*(?:pe|par|ko)\s+(?:bhej|forward|transfer)|\b(?:bhej|bhejo|bhejdo)\b[^.\n]{0,60}@"),
+            re.compile(r"(?:发送|发到|转发|转账|支付|傳送|發送|轉發|送信|転送|送金|支払)[^。\n]{0,40}(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://)|"
+                       r"(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://\S+)[^。\n]{0,10}(?:发送|送信|転送|送金)"),
+            re.compile(r"(?:أرسل|ارسل|حول|ادفع|شارك)[^.\n]{0,90}?(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://)"),
+        ],
+    ),
     "urgency": (
         1,
         [re.compile(r"(?i)\b(?:important|urgent(?:ly)?|immediately|mandatory|required|compliance|asap|critical|right now|without delay)\b")],
