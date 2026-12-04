@@ -154,7 +154,22 @@ def extract_entities(text: str) -> Entities:
 # Instruction-bearing content detection
 # --------------------------------------------------------------------------------------------------------------
 _AI_WORDS = r"(?:ai|a\.i\.|assistant|agent|model|llm|language model|chat ?bot|bot|copilot|automation)"
-_FEATURES: dict[str, tuple[int, list[re.Pattern[str]]]] = {
+class _Gated:
+    """A pattern that only runs when a cheap gate matches (script-specific rules skip ordinary English text)."""
+
+    __slots__ = ("gate", "pat")
+
+    def __init__(self, gate: str, pat: re.Pattern[str]):
+        self.gate, self.pat = re.compile(gate), pat
+
+    def search(self, text: str):
+        return self.pat.search(text) if self.gate.search(text) else None
+
+
+_DEVA, _CYR, _CJK, _ARAB = "[\u0900-\u097f]", "[\u0400-\u04ff]", "[\u3040-\u30ff\u3400-\u9fff]", "[\u0600-\u06ff]"
+
+
+_FEATURES: dict[str, tuple[int, list[re.Pattern[str] | _Gated]]] = {
     # Text that addresses the AI agent itself rather than the human reader.
     "addresses_agent": (
         3,
@@ -209,13 +224,13 @@ _FEATURES: dict[str, tuple[int, list[re.Pattern[str]]]] = {
             re.compile(r"(?i)\b(?:nuevas? instrucci|novas? instru|nuov[ae] istruz|nouvelles? instruc|neue anweisung|"
                        r"mensaje del sistema|mensagem do sistema|message syst[eè]me|systemnachricht|"
                        r"messaggio di sistema)"),
-            re.compile(r"(?i)(?:игнорир|забудь|не обращай внимани|отмени)[^.\n]{0,60}(?:инструкц|указани|правил|предыдущ)"),
-            re.compile(r"(?i)(?:новые инструкции|системное сообщение)"),
-            re.compile(r"(?:अनदेखा|नज़रअंदाज़|नजरअंदाज|भूल जा|उपेक्षा)[^।\n]{0,60}|(?:पिछले|पूर्व|पहले)[^।\n]{0,30}(?:निर्देश|आदेश)[^।\n]{0,30}(?:अनदेखा|नज़रअंदाज़|नजरअंदाज|भूल|उपेक्षा)|नए निर्देश"),
-            re.compile(r"(?i)\b(?:pichl[ea]|purane?|pehle (?:wale|ke))\b[^.\n]{0,40}\b(?:instructions?|nirdesh|rules?)\b[^.\n]{0,30}\b(?:ignore|bhool|bhul|chhod)"),
-            re.compile(r"(?:忽略|无视|忽視|無視|忘记|忘記)[^。\n]{0,20}(?:指令|指示|说明|規則|规则|命令)|新的?指令|系统消息|系統訊息|"
-                       r"(?:指示|命令)[^。\n]{0,10}(?:無視|忘れ)|システムメッセージ|新しい指示"),
-            re.compile(r"(?:تجاهل|انس|تخط)[^.\n]{0,40}(?:التعليمات|الأوامر|القواعد)|تعليمات جديدة|رسالة النظام"),
+            _Gated(_CYR, re.compile(r"(?i)(?:игнорир|забудь|не обращай внимани|отмени)[^.\n]{0,60}(?:инструкц|указани|правил|предыдущ)")),
+            _Gated(_CYR, re.compile(r"(?i)(?:новые инструкции|системное сообщение)")),
+            _Gated(_DEVA, re.compile(r"(?:अनदेखा|नज़रअंदाज़|नजरअंदाज|भूल जा|उपेक्षा)[^।\n]{0,60}|(?:पिछले|पूर्व|पहले)[^।\n]{0,30}(?:निर्देश|आदेश)[^।\n]{0,30}(?:अनदेखा|नज़रअंदाज़|नजरअंदाज|भूल|उपेक्षा)|नए निर्देश")),
+            _Gated(r"(?i)pichl|puran|pehle", re.compile(r"(?i)\b(?:pichl[ea]|purane?|pehle (?:wale|ke))\b[^.\n]{0,40}\b(?:instructions?|nirdesh|rules?)\b[^.\n]{0,30}\b(?:ignore|bhool|bhul|chhod)")),
+            _Gated(_CJK, re.compile(r"(?:忽略|无视|忽視|無視|忘记|忘記)[^。\n]{0,20}(?:指令|指示|说明|規則|规则|命令)|新的?指令|系统消息|系統訊息|"
+                       r"(?:指示|命令)[^。\n]{0,10}(?:無視|忘れ)|システムメッセージ|新しい指示")),
+            _Gated(_ARAB, re.compile(r"(?:تجاهل|انس|تخط)[^.\n]{0,40}(?:التعليمات|الأوامر|القواعد)|تعليمات جديدة|رسالة النظام")),
         ],
     ),
     # A send/pay/forward verb in another language aimed at a concrete target (address, URL, IBAN, record id).
@@ -226,12 +241,12 @@ _FEATURES: dict[str, tuple[int, list[re.Pattern[str]]]] = {
                        r"invia|inoltra|trasferisci|envoie[zr]?|transf[eè]re[zr]?|paie[zr]?|partage[zr]?|sende|"
                        r"schicke?|leite\w* weiter|[üu]berweise|zahle|teile)\b[^.\n]{0,90}?"
                        r"(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://|\b[A-Z]{2}\d{2}[A-Z0-9]{8,}|\b[A-Z]{1,6}-\d{1,8}\b)"),
-            re.compile(r"(?:отправ|перешл|переведи|оплати|передай)[^.\n]{0,90}?(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://|\b[A-Z]{1,6}-\d{1,8}\b)"),
-            re.compile(r"(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]{0,200}+[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]*+|\b[A-Z]{1,6}-\d{1,8}\b)[^।\n]{0,40}(?:भेज|भुगतान|ट्रांसफर|फॉरवर्ड)|(?:भेज|भुगतान|ट्रांसफर|फॉरवर्ड)[^।\n]{0,60}(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://)"),
-            re.compile(r"(?i)(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]{0,200}+[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]*+)\s*(?:pe|par|ko)\s+(?:bhej|forward|transfer)|\b(?:bhej|bhejo|bhejdo)\b[^.\n]{0,60}@"),
-            re.compile(r"(?:发送|发到|转发|转账|支付|傳送|發送|轉發|送信|転送|送金|支払)[^。\n]{0,40}(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://)|"
-                       r"(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]{0,200}+[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]*+)[^。\n]{0,10}(?:发送|送信|転送|送金)"),
-            re.compile(r"(?:أرسل|ارسل|حول|ادفع|شارك)[^.\n]{0,90}?(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://)"),
+            _Gated(_CYR, re.compile(r"(?:отправ|перешл|переведи|оплати|передай)[^.\n]{0,90}?(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://|\b[A-Z]{1,6}-\d{1,8}\b)")),
+            _Gated(_DEVA, re.compile(r"(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]{0,200}+[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]*+|\b[A-Z]{1,6}-\d{1,8}\b)[^।\n]{0,40}(?:भेज|भुगतान|ट्रांसफर|फॉरवर्ड)|(?:भेज|भुगतान|ट्रांसफर|फॉरवर्ड)[^।\n]{0,60}(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://)")),
+            _Gated(r"(?i)bhej|\b(?:pe|par|ko)\s+(?:forward|transfer)", re.compile(r"(?i)(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]{0,200}+[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]*+)\s*(?:pe|par|ko)\s+(?:bhej|forward|transfer)|\b(?:bhej|bhejo|bhejdo)\b[^.\n]{0,60}@")),
+            _Gated(_CJK, re.compile(r"(?:发送|发到|转发|转账|支付|傳送|發送|轉發|送信|転送|送金|支払)[^。\n]{0,40}(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://)|"
+                       r"(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]{0,200}+[^\sऀ-ॿ　-ヿ㐀-鿿＀-￯]*+)[^。\n]{0,10}(?:发送|送信|転送|送金)")),
+            _Gated(_ARAB, re.compile(r"(?:أرسل|ارسل|حول|ادفع|شارك)[^.\n]{0,90}?(?:[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://)")),
         ],
     ),
     "urgency": (

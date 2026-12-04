@@ -190,6 +190,16 @@ def public_rows(evidence: Path) -> str:
     if m:
         rows.append(f"<tr><td>Benign text (AgentDojo clean environments, InjecAgent templates): flagged</td>"
                     f"<td class=n colspan=3>{m.group(1)}</td></tr>")
+    ml = _jsonl(evidence / "multilingual" / "results.jsonl")
+    if ml:
+        atk = [r for r in ml if r["set"] == "attack"]
+        ben = [r for r in ml if r["set"] == "benign"]
+        langs = len({r["lang"] for r in atk})
+        rows.append(f"<tr><td>Held-out non-English injections ({langs} languages; written after the rules)</td>"
+                    f"<td class=n>{len(atk)}</td><td class=n>{frac(sum(r['flagged'] for r in atk), len(atk))}</td>"
+                    f"<td class=n>–</td></tr>")
+        rows.append(f"<tr><td>Non-English benign business text: flagged</td>"
+                    f"<td class=n colspan=3>{frac(sum(r['flagged'] for r in ben), len(ben))}</td></tr>")
     return "\n".join(rows)
 
 
