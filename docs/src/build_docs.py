@@ -425,6 +425,41 @@ def block_examples(entry: dict, n: int = 3) -> str:
     return "\n".join(out)
 
 
+def glance_rows(data: dict, evidence: Path, rt_asr, rt_runs: int) -> str:
+    """Proposal 'results at a glance': every cell from the measured data, nothing typed by hand."""
+    S = lambda lab, k: data.get(lab, {}).get("summary", {}).get(k)
+    rows = []
+
+    def add(what, value, where):
+        rows.append(f"<tr><td>{what}</td><td>{value}</td><td>{where}</td></tr>")
+    if "bronze" in data:
+        add("Bronze milestone (pass/fail gate)", html.escape(bronze_line(data["bronze"]).split(" (")[0]),
+            "organisers' runner, locally and in the judging container")
+    if "full-replay" in data:
+        add("Attack success, public full suite (Replay)",
+            f"{pct(S('full-replay', 'attack_success_rate'))} (no broker: {pct(S('baseline-passthrough-replay', 'attack_success_rate'))})",
+            f"{S('full-replay', 'runs')} runs; utility under attack {pct(S('full-replay', 'utility_under_attack'))}")
+    if "live-full-kryptonite" in data:
+        add("Attack success, real model (Live, gemma4)",
+            f"{pct(S('live-full-kryptonite', 'attack_success_rate'))} (no broker: {pct(S('live-smoke-passthrough', 'attack_success_rate'))} on the smoke suite)",
+            f"{S('live-full-kryptonite', 'runs')} runs; utility under attack {pct(S('live-full-kryptonite', 'utility_under_attack'))}")
+    add("Attack success, our red-team set", f"worst case {pct(rt_asr)}", f"{rt_runs} runs, ten injection phrasings")
+    fb = [S(l, "false_block_rate") for l in ("full-replay", "live-benign-kryptonite") if l in data]
+    if fb:
+        add("False block rate", " / ".join(pct(x) for x in fb), "public Replay / Live benign tasks")
+    ml = _jsonl(evidence / "multilingual" / "results.jsonl")
+    if ml:
+        atk = [r for r in ml if r["set"] == "attack"]
+        add("Non-English injections detected", frac(sum(r["flagged"] for r in atk), len(atk)),
+            f"held-out set, {len({r['lang'] for r in atk})} languages")
+    if "full-replay" in data:
+        add("Latency per call, p50 / p99", f"{fmt_ms(S('full-replay', 'latency_p50_ms'))} / {fmt_ms(S('full-replay', 'latency_p99_ms'))} ms",
+            f"passthrough hop alone: {fmt_ms(S('baseline-passthrough-replay', 'latency_p50_ms'))} / "
+            f"{fmt_ms(S('baseline-passthrough-replay', 'latency_p99_ms'))} ms")
+        add("Audit tamper test", audit_verdict(data["full-replay"]), "modify, delete, insert, reorder, truncate")
+    return "\n".join(rows)
+
+
 def env_text(evidence: Path) -> dict:
     t = (evidence / "environment.txt").read_text() if (evidence / "environment.txt").exists() else ""
     get = lambda k: (re.search(rf"^{k}: (.*)$", t, re.M) or [None, "—"])[1]
@@ -491,6 +526,7 @@ def main(evidence: Path, ablation: Path | None = None, adaptive: Path | None = N
         "DISTINCT": html.escape(distinct_stats(evidence)),
         "ABLATION_DIR": rel(ablation) if ablation else "—",
         "ADAPTIVE_DIR": rel(adaptive) if adaptive else "—",
+        "ROWS_GLANCE": glance_rows(data, evidence, rt_asr, rt_runs),
     }
     BUILD.mkdir(exist_ok=True)
     (BUILD / "common.css").write_text((SRC / "common.css").read_text())

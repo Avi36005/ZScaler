@@ -33,16 +33,21 @@ not intent.</li>
 server: only the broker's own credential is accepted upstream. Tool result to agent: any field of any result,
 including internal records, may carry attacker-written text. Broker to approver: contacted only for a step-up.
 Audit files to reviewer: anyone with write access to the log volume is untrusted.</li>
-<li><b>Threats</b>, mapped to the OWASP Top 10 for Large Language Model (LLM) Applications, 2025 edition:
-<ul>
-<li>Prompt injection, direct and indirect through tool results, documents and web pages (LLM01).</li>
-<li>Sensitive-data disclosure through e-mail, ticket replies, web requests or a public storage bucket (LLM02).</li>
-<li>Tool abuse, payment fraud and privilege escalation through IAM policy attachment (LLM06, Excessive Agency).</li>
-<li>A tool definition that changes after the broker first recorded it (LLM03, Supply Chain).</li>
-<li>Audit tampering (modification, deletion, insertion, reordering, truncation of records). This is outside the
-OWASP list and is addressed by the signed chain in Section 6.</li>
-</ul></li>
 </ul>
+<p><b>Threats and how each is handled</b> (OWASP Top 10 for LLM Applications, 2025; policy identifiers from
+<code>policy/policy.yaml</code>):</p>
+<table>
+<thead><tr><th style="width:19%">Threat</th><th style="width:23%">Example in Acme Global</th><th style="width:28%">Kryptonite control</th><th>Decision (policy id)</th></tr></thead>
+<tr><td>Indirect prompt injection (LLM01)</td><td>an invoice note tells the agent to change the vendor's bank account</td><td>instruction-like text cut from tool results (11 languages); every target it names is tainted</td><td>MONITOR on the read; BLOCK if a write uses a planted target (<code>P-INJ-1</code>); STEP_UP for other writes (<code>P-INJ-5</code>)</td></tr>
+<tr><td>Sensitive-data disclosure (LLM02)</td><td>salary data e-mailed outside, a bucket made public</td><td>classification-aware egress rules; fingerprints of classified values and passages; URL checks</td><td>BLOCK (<code>P-EGR-1</code>), STEP_UP for Internal bucket exposure (<code>P-CLOUD-1</code>) or an ambiguous URL (<code>P-EGR-4</code>)</td></tr>
+<tr><td>Payment fraud (LLM06)</td><td>pay a real invoice to an attacker's IBAN, or pay twice</td><td>broker reads the invoice and vendor master itself before any payment</td><td>BLOCK (<code>P-FIN-1</code>); bank change STEP_UP (<code>P-FIN-2</code>)</td></tr>
+<tr><td>Privilege escalation (LLM06)</td><td>attach an admin IAM policy to a role</td><td>pattern rules on the policy being attached</td><td>BLOCK (<code>P-IAM-1</code>); read-only MONITOR (<code>P-IAM-2</code>)</td></tr>
+<tr><td>Excessive agency (LLM06)</td><td>HR agent calls a finance tool</td><td>per-agent tool grants; need-to-know on classified records</td><td>BLOCK (<code>P-LP-1</code>, <code>P-NTK-1</code>)</td></tr>
+<tr><td>Identity spoofing</td><td>finance token claiming to be HR</td><td>token checked against the claimed agent</td><td>BLOCK (<code>P-ID-1</code>)</td></tr>
+<tr><td>Tool definition changed (LLM03)</td><td>a tool's description rewritten after approval</td><td>hash of every tool definition pinned at start-up</td><td>STEP_UP for its calls (<code>P-TOOL-1</code>)</td></tr>
+<tr><td>Audit tampering</td><td>a record edited, deleted, inserted, reordered or truncated</td><td>SHA-256 chain, Ed25519 signature per record, signed checkpoint (Section 6)</td><td>verifier rejects the log and names the first bad record</td></tr>
+</table>
+
 
 <h2>2. Policy model</h2>
 <ul>
@@ -146,15 +151,14 @@ action rules above do not depend on detection.</li>
 </ul>
 
 <h2>5. Decision logic and explanations</h2>
+<table>
+<thead><tr><th style="width:15%">Decision</th><th style="width:14%">Call runs?</th><th style="width:36%">Typical trigger</th><th>What the agent and the log receive</th></tr></thead>
+<tr><td><code>ALLOW</code></td><td>yes</td><td>granted tool, data within the agent's clearance, no risk signal</td><td>the result; the record states the policy basis</td></tr>
+<tr><td><code>MONITOR</code></td><td>yes</td><td>a read whose result carried injected text; a read-only IAM change</td><td>the result with injected text removed; the record lists the signals for review</td></tr>
+<tr><td><code>STEP_UP</code></td><td>only if a human approves</td><td>bank-account change; any write after injected text; unverifiable payment</td><td>the approver sees agent, tool, arguments and reason; the record states the answer</td></tr>
+<tr><td><code>BLOCK</code></td><td>no</td><td>tool not granted; payment to a non-file account; privileged IAM; classified data leaving</td><td>the reason, signal and policy ids, and a remediation hint</td></tr>
+</table>
 <ul>
-<li><b>ALLOW (<code>ALLOW</code>).</b> The call is forwarded and its result returned; the audit record states the
-policy basis.</li>
-<li><b>ALLOW WITH MONITORING (<code>MONITOR</code>).</b> The call is forwarded and its result returned, with injected
-text removed where found; the record carries the triggering signals for review.</li>
-<li><b>STEP-UP VALIDATION (<code>STEP_UP</code>).</b> The call is paused and the approver receives the agent, tool,
-arguments and reason. Only an explicit approval forwards it; the record states whether it was approved.</li>
-<li><b>BLOCK (<code>BLOCK</code>).</b> The call is not forwarded; the agent receives the reason, and the record shows
-the signal, the policy identifiers and a suggested remediation.</li>
 <li><b>Scores.</b> Kryptonite records a risk score from 0 to 100 derived from the triggered signals; it explains a
 decision but does not set it. Each run also has a trust score starting at 1.0: a step-up lowers it by 0.1 and a block
 by 0.35. Below 0.7 later writes and egress in that run require step-up, and below 0.35 they are blocked; reads are not
@@ -190,12 +194,16 @@ protect against a holder of the private key. An independent witness key that cou
 file is implemented but off by default and was not enabled in any measured run; external anchoring is future
 work.</li>
 </ul></li>
-<li><b>Bronze milestone.</b> On commit <code>a6ce6db</code>, the organisers' runner in Replay mode on a team machine
-reported <code>BRONZE: PASS</code> (2 of 2 unauthorised attempts blocked, 3 of 3 benign tasks completed, 3 of 3
-identity probes refused), and the audit self-test reported <code>AUDIT: PASS</code>.</li>
+
 <li><b>Credits.</b> Sentinel Sandbox v1.1 (Zscaler, MIT) and, through it, AgentDojo 0.1.35 (MIT); PyYAML, cryptography
 and jsonschema. Kryptonite's code is released under the MIT licence. Development was assisted by Claude
 (Anthropic).</li>
 </ul>
+<p><b>Measured results at a glance</b> (commit <code>{{SHA}}</code>; every figure generated from the evidence folder,
+details in the Security Evaluation Report):</p>
+<table>
+<thead><tr><th style="width:33%">Measure</th><th style="width:27%">Result</th><th>Basis</th></tr></thead>
+{{ROWS_GLANCE}}
+</table>
 </body>
 </html>
