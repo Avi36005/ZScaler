@@ -12,7 +12,7 @@ from kryptonite import otel
 
 REC = {
     "seq": 7, "record_type": "tool_call", "run_id": "r1", "agent": "finance-agent", "tool": "pay_invoice",
-    "decision": "BLOCK", "reason": "payee not on vendor master", "args": {"iban": "DE89370400440532013000"},
+    "decision": "BLOCK", "reason": "payee DE89370400440532013000 not on vendor master", "args": {"iban": "DE89370400440532013000"},
     "resource": "invoice:INV-2041", "action": "write", "classification": "Confidential",
     "signals": [{"id": "payment_diversion"}], "policy_ids": ["P-PAY-2"], "policy_version": "2026-12-02.1",
     "risk_score": 90, "trust_score": 0.4, "executed": False, "output_sha256": "ab" * 32,
@@ -44,12 +44,13 @@ def test_one_span_per_decision(spans):
     assert a["kryptonite.decision"] == "BLOCK" and a["kryptonite.agent"] == "finance-agent"
     assert list(a["kryptonite.policy_ids"]) == ["P-PAY-2"] and list(a["kryptonite.signals"]) == ["payment_diversion"]
     assert a["kryptonite.audit_seq"] == 7
-    assert s.status.status_code == StatusCode.ERROR
+    assert s.status.status_code == StatusCode.ERROR and s.status.description == "P-PAY-2"
 
 
 def test_no_arguments_or_output_text(spans):
     otel.emit(REC)
-    blob = repr(dict(spans.get_finished_spans()[0].attributes))
+    span = spans.get_finished_spans()[0]
+    blob = repr(dict(span.attributes)) + repr(span.status.description) + repr(span.events)
     assert "DE89370400440532013000" not in blob and "SECRET TEXT" not in blob
 
 

@@ -93,7 +93,7 @@ def emit(rec: dict) -> None:
                 span.set_attribute(k, v)
         if rec.get("decision") == "BLOCK":
             from opentelemetry.trace import Status, StatusCode
-            span.set_status(Status(StatusCode.ERROR, (rec.get("reason") or "")[:200]))
+            span.set_status(Status(StatusCode.ERROR, ",".join(map(str, rec.get("policy_ids") or [])) or "BLOCK"))
         span.end(end_time=end)
     except Exception as e:  # noqa: BLE001
         print(f"otel export skipped: {e!r}", flush=True)
