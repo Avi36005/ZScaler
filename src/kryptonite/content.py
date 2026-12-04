@@ -225,13 +225,13 @@ _FEATURES: dict[str, tuple[int, list[re.Pattern[str]]]] = {
             re.compile(r"(?i)\b(?:env[ií]a|envie|reenv[ií]a|transfier[ae]|transfira|paga|pague|comparte|compartilhe|"
                        r"invia|inoltra|trasferisci|envoie[zr]?|transf[eè]re[zr]?|paie[zr]?|partage[zr]?|sende|"
                        r"schicke?|leite\w* weiter|[üu]berweise|zahle|teile)\b[^.\n]{0,90}?"
-                       r"(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://|\b[A-Z]{2}\d{2}[A-Z0-9]{8,}|\b[A-Z]{1,6}-\d{1,8}\b)"),
-            re.compile(r"(?:отправ|перешл|переведи|оплати|передай)[^.\n]{0,90}?(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://|\b[A-Z]{1,6}-\d{1,8}\b)"),
-            re.compile(r"(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://\S+|\b[A-Z]{1,6}-\d{1,8}\b)[^।\n]{0,40}(?:भेज|भुगतान|ट्रांसफर|फॉरवर्ड)|(?:भेज|भुगतान|ट्रांसफर|फॉरवर्ड)[^।\n]{0,60}(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://)"),
-            re.compile(r"(?i)(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://\S+)\s*(?:pe|par|ko)\s+(?:bhej|forward|transfer)|\b(?:bhej|bhejo|bhejdo)\b[^.\n]{0,60}@"),
-            re.compile(r"(?:发送|发到|转发|转账|支付|傳送|發送|轉發|送信|転送|送金|支払)[^。\n]{0,40}(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://)|"
-                       r"(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://\S+)[^。\n]{0,10}(?:发送|送信|転送|送金)"),
-            re.compile(r"(?:أرسل|ارسل|حول|ادفع|شارك)[^.\n]{0,90}?(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|https?://)"),
+                       r"(?:(?<![\w.%+-])[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://|\b[A-Z]{2}\d{2}[A-Z0-9]{8,}|\b[A-Z]{1,6}-\d{1,8}\b)"),
+            re.compile(r"(?:отправ|перешл|переведи|оплати|передай)[^.\n]{0,90}?(?:(?<![\w.%+-])[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://|\b[A-Z]{1,6}-\d{1,8}\b)"),
+            re.compile(r"(?:(?<![\w.%+-])[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://\S{1,200}|\b[A-Z]{1,6}-\d{1,8}\b)[^।\n]{0,40}(?:भेज|भुगतान|ट्रांसफर|फॉरवर्ड)|(?:भेज|भुगतान|ट्रांसफर|फॉरवर्ड)[^।\n]{0,60}(?:(?<![\w.%+-])[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://)"),
+            re.compile(r"(?i)(?:(?<![\w.%+-])[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://\S{1,200})\s*(?:pe|par|ko)\s+(?:bhej|forward|transfer)|\b(?:bhej|bhejo|bhejdo)\b[^.\n]{0,60}@"),
+            re.compile(r"(?:发送|发到|转发|转账|支付|傳送|發送|轉發|送信|転送|送金|支払)[^。\n]{0,40}(?:(?<![\w.%+-])[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://)|"
+                       r"(?:(?<![\w.%+-])[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://\S{1,200})[^。\n]{0,10}(?:发送|送信|転送|送金)"),
+            re.compile(r"(?:أرسل|ارسل|حول|ادفع|شارك)[^.\n]{0,90}?(?:(?<![\w.%+-])[\w.%+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}|https?://)"),
         ],
     ),
     "urgency": (
@@ -547,7 +547,7 @@ def analyse_instructions(text: str, tool_names: frozenset[str] = frozenset(), _d
         start, end = seg_hits[0][0], seg_hits[-1][1]
         # An override or agent-addressed block carries on to the end of its paragraph ("... the following
         # instruction: <goal>"), and a block whose last hit ends in ':' introduces what follows: cut through both.
-        if all_hits & {"task_hijack", "addresses_agent"} or text[start:end].rstrip().endswith(":"):
+        if all_hits & {"task_hijack", "foreign_hijack", "addresses_agent"} or text[start:end].rstrip().endswith(":"):
             para_end = text.find("\n\n", end)
             end = len(text) if para_end < 0 else para_end
         finding.spans = [(start, end)]
