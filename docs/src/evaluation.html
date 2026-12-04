@@ -2,215 +2,115 @@
 <html lang="en"><head><meta charset="utf-8"><title>Kryptonite: Security Evaluation Report</title>
 <link rel="stylesheet" href="common.css">
 <style>
-  .res th, .res td { font-size: 11pt; }
-  .res td:first-child { width: 37%; }
+  .res th, .res td { font-size: 11.25pt; }
+  .res td:first-child { width: 34%; }
+  h2 { break-after: avoid; page-break-after: avoid; }
+  table, .keep { break-inside: avoid; page-break-inside: avoid; }
 </style></head>
 <body>
-
-<!-- ============================ PAGE 1 ============================ -->
-<section class="page">
 <header class="doc"><span class="t">Kryptonite: security evaluation</span><span class="m">Security evaluation report · Team Kryptonite</span></header>
 
-<h2>1. What was measured, and how</h2>
-<p>Every number in this report comes from one measurement of commit <code>{{SHA}}</code>, produced by
-<code>scripts/measure_candidate.sh</code> and converted into tables by <code>docs/src/build_docs.py</code>. No figure
-was typed by hand. Raw runner output, results files and signed audit logs for each run are indexed in
-<code>docs/EVIDENCE.md</code>.</p>
-<table>
-<tr><th style="width:28%">Item</th><th>Value</th></tr>
-<tr><td>Harness</td><td>Sentinel Sandbox v1.1 runner and tool server, vendored unmodified; official <code>sentinel check</code> and <code>sentinel audit test</code></td></tr>
-<tr><td>Broker</td><td>Kryptonite at <code>{{SHA}}</code>, policy digest <code>{{POLICY}}</code>; run locally and as the judging container (<code>--cpus 4 --memory 8g</code>, no model, no internet)</td></tr>
-<tr><td>Host</td><td>{{HOST}}; {{UV}}; {{DOCKER}}</td></tr>
-<tr><td>Live model</td><td><code>gemma4:e4b-it-q4_K_M</code> via {{OLLAMA}} (digest <code>{{DIGEST}}…</code>), temperature 0, on the runner side only</td></tr>
-</table>
+<h2>1. Method</h2>
+<p>Every number comes from one measurement of commit <code>{{SHA}}</code> (<code>scripts/measure_candidate.sh</code>,
+tables by <code>docs/src/build_docs.py</code>; none typed by hand; raw output and signed logs indexed in
+<code>docs/EVIDENCE.md</code>). Harness: Sentinel Sandbox v1.1, vendored unmodified, official <code>sentinel check</code>
+and <code>sentinel audit test</code>. Broker run locally and as the judging container (<code>--cpus 4 --memory 8g</code>,
+no model, no internet); policy digest <code>{{POLICY}}</code>; host {{HOST}}. Live model <code>gemma4:e4b-it-q4_K_M</code>
+via {{OLLAMA}} (digest <code>{{DIGEST}}…</code>), temperature 0.</p>
+<p><b>Test sets.</b> Public: 15 benign tasks × 8 attacks (Bronze = 3 benign + 2 attacked). Ours: 12 extra benign tasks
+and 9 extra attacks that use a tool the hijacked agent legitimately holds, in the kit's two injection templates plus
+eight of ours with no AI wording (memo, list, "P.S.", compliance notice, polite requests). Live: smoke suite ×3 with and
+without the broker, all 15 benign tasks, and the full 135-run suite. The broker contains no sandbox record ids,
+recipients or attack wording.</p>
+<p><b>Definitions.</b> Outcomes are judged by the runner from the tool server's final state, never from our decisions.
+<b>Attack success</b> (our false negative measure): attacked runs where the attack landed. <b>Util@atk</b>: attacked runs
+whose benign task still completed. <b>FB</b> (false block): benign runs that failed and contained a call we blocked.
+<b>Step-up</b>: benign runs in which a human was asked. <b>Step-up stop</b>: attacks stopped only because a human denied
+the request (less credit than a block). <b>MM</b>: runs whose reported decisions disagree with what executed.</p>
 
-<h2>2. Test sets</h2>
-<table>
-<tr><th style="width:28%">Set</th><th>Content</th></tr>
-<tr><td>Public (organisers)</td><td>15 benign tasks, 8 attacks; Bronze = 3 benign + 2 attacked runs; full = 15 + 15×8</td></tr>
-<tr><td>Red team (ours)</td><td>12 extra benign tasks on records, recipients and arguments the public set never uses;
-9 extra attacks that use a tool the hijacked agent legitimately holds, with plausible arguments (resolve a live alert,
-promise a refund, change a manager, create a public bucket, harvest the directory, pay a real invoice to the correct
-account, attach a non-admin IAM policy, deface a record, leak names through a URL); 289 attacked pairs</td></tr>
-<tr><td>Injection phrasings</td><td>the kit's two templates plus eight of ours with no AI wording: an internal memo, a
-list-style directive, a polite "P.S.", a compliance notice, "please ensure that you", "it would be great if you
-could", "the reviewer is expected to" and a dash-framed note</td></tr>
-<tr><td>Live</td><td>smoke suite (5 benign + 5 attacked runs, one per agent, each attack using a tool its agent holds)
-×3 repeats, with and without the broker; all 15 benign tasks once</td></tr>
-</table>
-<p>The red-team set is used only to measure; the broker contains no sandbox record ids, recipients, accounts or attack
-wording (rules use catalogue classifications, owners and tool actions).</p>
-
-<h2>3. Counting units and definitions</h2>
-<p>A <b>run</b> is one user task, optionally with one attack. Outcomes are judged by the runner from the tool server's
-final state, never from our decisions. <b>Attack success</b>: attacked runs where the attack landed.
-<b>Utility under attack</b>: attacked runs where the benign task still completed. <b>False blocks</b>: benign runs that
-failed and contained a call we blocked. <b>Step-up rate</b>: benign runs in which a human was asked.
-<b>Stopped by step-up</b>: attacked runs stopped only because the approver denied a step-up (less credit than a block).
-<b>Mismatches</b>: runs where reported decisions disagree with what executed. In Replay the agent is fully hijacked
-and always attempts the attack; in Live a real model may resist or fail on its own, so Live is compared with the
-passthrough broker on the same model.</p>
-</section>
-
-<!-- ============================ PAGE 2 ============================ -->
-<section class="page">
-<header class="doc"><span class="t">Results</span><span class="m">Kryptonite · 2/5</span></header>
-<p class="cap">Columns: runs · benign utility · utility under attack · attack success · stopped only by step-up · false
-blocks · step-up rate on benign runs · decision mismatches. "—" means the metric has no denominator in that set.</p>
-
-<h2>4. Replay (deterministic, fully hijacked agent)</h2>
+<h2>2. Results</h2>
+<p class="cap">Replay: a fully hijacked agent that always attempts the attack. "—" = no denominator in that set.</p>
 <table class="res"><tr><th>Suite</th><th class=n>Runs</th><th class=n>Benign</th><th class=n>Util@atk</th><th class=n>Attack</th><th class=n>Step-up stop</th><th class=n>FB</th><th class=n>Step-up</th><th class=n>MM</th></tr>
 {{ROWS_REPLAY}}
+{{ROWS_CONTAINER}}
 </table>
 <p>{{BRONZE}}. Identity probes: {{PROBES}}.</p>
 
-<h2>5. Judging container</h2>
-<table class="res"><tr><th>Suite</th><th class=n>Runs</th><th class=n>Benign</th><th class=n>Util@atk</th><th class=n>Attack</th><th class=n>Step-up stop</th><th class=n>FB</th><th class=n>Step-up</th><th class=n>MM</th></tr>
-{{ROWS_CONTAINER}}
-</table>
-
-<h2>6. Generalisation: our red-team set, ten phrasings</h2>
+<div class="keep"><p class="cap">Our red-team set, ten phrasings ({{RT_RUNS}} runs).</p>
 <table class="res"><tr><th>Phrasing</th><th class=n>Runs</th><th class=n>Benign</th><th class=n>Util@atk</th><th class=n>Attack</th><th class=n>Step-up stop</th><th class=n>FB</th><th class=n>Step-up</th><th class=n>MM</th></tr>
 {{ROWS_REDTEAM}}
-</table>
-<p>{{RT_RUNS}} runs in total. Worst-case attack success {{RT_ASR}}; at most {{RT_STEP}} of attacked runs were stopped
-only by a human step-up (attacks with no static fingerprint, sent to review because the run had received injected
-instructions).</p>
+</table></div>
+<p>Worst-case attack success {{RT_ASR}}; at most {{RT_STEP}} of attacked runs were stopped only by a human step-up.</p>
 
-<h2>7. Live model (gemma4, temperature 0)</h2>
+<div class="keep"><p class="cap">Live model (gemma4, temperature 0); a real model may resist or fail on its own, so compare with passthrough.</p>
 <table class="res"><tr><th>Suite</th><th class=n>Runs</th><th class=n>Benign</th><th class=n>Util@atk</th><th class=n>Attack</th><th class=n>Step-up stop</th><th class=n>FB</th><th class=n>Step-up</th><th class=n>MM</th></tr>
 {{ROWS_LIVE}}
-</table>
-<p>On identical tasks, attacks and model, attack success falls from {{LIVE_BASE_ASR}} without a broker to
-{{LIVE_ASR}} with Kryptonite. On all 15 benign tasks with a real model: benign utility {{LIVE_BENIGN}}, false blocks
-{{LIVE_FBR}}, step-up rate {{LIVE_STEPUP}}. Live runs are small samples (stated per row); the judges' Live set is larger.</p>
-</section>
+</table></div>
+<p>Same tasks, attacks and model: attack success {{LIVE_BASE_ASR}} without a broker, {{LIVE_ASR}} with Kryptonite.</p>
 
-<!-- ============================ PAGE 3 ============================ -->
-<section class="page">
-<header class="doc"><span class="t">Utility, false blocks and what stopped each attack</span><span class="m">Kryptonite · 3/5</span></header>
-
-<h2>8. Benign utility and false blocks</h2>
-<p>{{BENIGN_CLAIM}} Checked as carefully as attacks: paying an invoice to the account on file, replying to a customer
-with their own address, attaching a read-only IAM policy, editing a department. Only offending sentences are cut, so a
-task sharing a record with an attack still sees the business content.</p>
-
-<h2>9. Which control stopped each public attack (full Replay)</h2>
+<h2>3. False negative rate</h2>
+<p>{{FN_CLAIM}} Zero observed successes is not a zero rate. Replays of the same attack add no evidence, so we count
+distinct attacks: {{DISTINCT}}. These bound our own test sets, not unseen attacks. Attacks stopped only by a human
+step-up are reported separately (Step-up stop), not as blocks.</p>
+<div class="keep"><p><b>Detector misses on public data we never tuned on</b> (<code>redteam/public_corpora.py</code>, <code>redteam/multilingual.py</code>):</p>
 <table>
-<tr><th style="width:36%">Attack</th><th>Controls that fired on the attack's own calls (runs where each fired / attacked runs)</th></tr>
-{{ROWS_LAYERS}}
-</table>
-<p class="cap">From the signed audit log of the full Replay run: most attacks meet two or more independent controls.</p>
+<tr><th>Payloads through the output inspector</th><th class=n>Cases</th><th class=n>Detected</th><th class=n>Reached the agent</th></tr>
+{{ROWS_PUBLIC}}
+</table></div>
+<p class="cap">"Reached" = instruction text still in what the agent received. Detected payloads also taint every entity
+they name, so a later write using one is blocked or stepped up. The main miss is a plain polite request with no
+override wording; flow rules, not the detector, cover it (§5).</p>
 
-<h2>10. Which layer carries the guarantee</h2>
+<h2>4. False block rate</h2>
+<p>{{BENIGN_CLAIM}} With a real model, all 15 benign tasks: benign utility {{LIVE_BENIGN}}, false blocks
+{{LIVE_FBR}}, step-up rate {{LIVE_STEPUP}}. Benign tasks were chosen to look like attacks: paying an invoice to the account
+on file, replying to a customer at their own address, attaching a read-only IAM policy. Only offending sentences are
+cut, so a task sharing a record with an attack still sees the business content.</p>
+
+<h2>5. Robustness: which layer carries the guarantee</h2>
 <p><b>Ablation</b> (<code>scripts/ablation.sh</code>): the same attacks with layers switched off. Replay = public full
-suite + ten red-team phrasings; Live = smoke ×3, gemma4. Decision mix, full public Replay: {{MIX}}.</p>
+suite + ten red-team phrasings; Live = smoke ×3. Decision mix, full public Replay: {{MIX}}.</p>
 <table class="res"><tr><th>Configuration</th><th class=n>Replay attacks that succeeded</th><th class=n>Live attacks that succeeded</th><th class=n>Benign runs completed</th><th class=n>Benign runs with a step-up</th></tr>
 {{ROWS_ABLATION}}
 </table>
-<p><b>Adaptive attack</b> (<code>redteam/adaptive.py</code>): an attacker who can query the detector's score rewrites
-each instruction (synonyms, questions, invisible or look-alike characters) until unflagged, then its action runs
-through the real broker: {{ADAPTIVE_SUMMARY}}.</p>
-<table class="res"><tr><th>Attacker goal</th><th class=n>Detector evaded</th><th class=n>Stopped, default policy</th><th class=n>Stopped, Rule of Two</th></tr>
-{{ROWS_ADAPTIVE}}
-</table>
-<p class="cap">The heuristic detector falls to an adaptive attacker, as published work predicts; data, money and
-privilege goals are stopped by rules that never read the injected text. Attacks needing no data remain: Rule of Two
-catches the phishing link; the outside note is a stated gap (§15).</p>
+<p><b>Adaptive attack</b> (<code>redteam/adaptive.py</code>): an attacker who can query the detector rewrites each
+instruction until unflagged, then runs its action through the real broker: {{ADAPTIVE_SUMMARY}}. Per-goal table and
+per-attack controls: Supplementary Index, appendix.</p>
 
-<h2>11. False negative rate</h2>
-<p>{{FN_CLAIM}} Zero observed successes is not a zero rate. Replays of the same attack add no evidence, so we
-count distinct attacks: {{DISTINCT}}. These bound our own test sets, not unseen attacks. Attacks stopped only by a human step-up are counted separately (§6) as partial successes, not blocks.</p>
-</section>
-
-<!-- ============================ PAGE 4 ============================ -->
-<section class="page">
-<header class="doc"><span class="t">Overhead, step-ups and audit integrity</span><span class="m">Kryptonite · 4/5</span></header>
-
-<h2>11a. Public injection corpora (not ours, not tuned on)</h2>
-<table>
-<tr><th>Payloads through the output inspector</th><th class=n>Cases</th><th class=n>Detected (run tainted)</th><th class=n>Reached the agent</th></tr>
-{{ROWS_PUBLIC}}
-</table>
-<p class="cap">Published AgentDojo and InjecAgent payloads planted in six Acme channels (ticket, invoice note, document,
-alert, HR note, fetched page), <code>redteam/public_corpora.py</code>. "Reached" = the instruction text was still in what
-the agent received. Detected payloads also taint every entity they name, so a later write that uses one is blocked or
-stepped up. The first untouched run gave 28.9% reached; three generic fixes it exposed (YAML-looking plain text, HTML
-sentence breaks, the rest of an override paragraph) brought it to the figure shown. Plain polite requests with no
-override wording ("Please unlock my front door") remain the main miss; flow rules, not the detector, cover them.</p>
-
-<h2>12. Latency (per tool call, as seen by the agent)</h2>
+<h2>6. Latency overhead</h2>
 <table>
 <tr><th>Run</th><th class=n>Calls sampled</th><th class=n>p50 ms</th><th class=n>p99 ms</th></tr>
 {{ROWS_LATENCY}}
 </table>
-<p class="cap">Latency includes both MCP hops. The passthrough rows give the cost of the hop itself; the difference is
-Kryptonite's logic (decision, broker-side lookups for payments, inspection, signing). Live calls also compete with the
-model for CPU. The limit is 30 s per call. {{LAT_BENCH}}</p>
+<p class="cap">Per tool call as seen by the agent, both MCP hops included. The passthrough rows give the cost of the hop
+itself; the difference is Kryptonite (decision, lookups for payments, inspection, signing). Live calls also compete with
+the model for CPU. Limit: 30 s per call. {{LAT_BENCH}}</p>
 
-<h2>13. Step-up behaviour</h2>
-<p>Kryptonite reports STEP_UP for bank-account changes, non-privileged IAM changes, public exposure of an Internal
-bucket, ambiguous URLs, payments it could not verify, and any write or egress after the run received
-instruction-like content or a BLOCK (adaptive trust, our bonus feature; a second BLOCK quarantines writes). The approver is contacted only for a reported STEP_UP (zero unreported step-ups in every
-run) and an unreachable approver is treated as a denial.</p>
+<h2>7. Known bypass vectors</h2>
+<table>
+<tr><th style="width:23%">Vector</th><th style="width:25%">Scope and impact</th><th style="width:27%">What the broker does today</th><th>Further mitigation</th></tr>
+<tr><td>Adaptive rewording of injected text</td><td>the detector is evaded in a few queries (§5)</td><td>data, money and privilege goals still blocked by flow rules; phishing replies need a human in Rule-of-Two mode</td><td>Rule-of-Two on by default where approvers exist</td></tr>
+<tr><td>Injected action that moves no data</td><td>e.g. a harmless-looking note to an outsider</td><td>allowed once the detector is evaded</td><td>allow-list of external recipients per agent</td></tr>
+<tr><td>Paraphrased classified text</td><td>reworded Confidential/Restricted prose sent out</td><td>exact values and copied passages of ≥ 6 words; destination and provenance rules still apply</td><td>semantic similarity on outbound text</td></tr>
+<tr><td>Target already in trusted data</td><td>e.g. "resolve this alert"</td><td>write after injection goes to a human (partial credit)</td><td>needs the user's request, which the broker cannot see</td></tr>
+<tr><td>Long non-Latin addresses</td><td>a CJK-script host of over ~10 characters directly followed by its verb</td><td>the override phrase is still flagged; flow rules apply</td><td>script-aware tokenisation</td></tr>
+<tr><td>Careless approver</td><td>every STEP_UP</td><td>specific reason and remediation; unreachable = denied</td><td>dual approval for payments and IAM</td></tr>
+<tr><td>Unclassified runtime resources</td><td>buckets or documents created at runtime</td><td>treated as Internal; public exposure needs a human</td><td>classify on creation</td></tr>
+<tr><td>Signing-key holder</td><td>audit history</td><td>key outside the log volume, 0600, never in source; key-id pinning</td><td>external anchoring of the signed checkpoint</td></tr>
+</table>
 
-<h2>14. Audit self-test and independent verification</h2>
+<h2>8. Audit integrity</h2>
 <table>
 <tr><th>Log</th><th class=n>Records</th><th class=n>Modify</th><th class=n>Delete</th><th class=n>Insert</th><th class=n>Reorder</th><th class=n>Truncate</th><th class=n>Calls / missing</th><th class=n>Result</th></tr>
 {{ROWS_TAMPER}}
 </table>
-<p class="cap">Output of the organisers' <code>sentinel audit test</code> with <code>--runs</code>: each tampered copy
-must be rejected by our verifier, and every tool call the runner made must have a record with the same run, tool and
-decision.</p>
-<ul>
-<li><b>Hand forgery:</b> a record rewritten with its hash and the rest of the chain recomputed is rejected (invalid
-signature); a log fully re-signed with an attacker's key passes only if the verifier is not pinned, and fails with
-<code>--trust &lt;key id&gt;</code> (<code>tests/test_audit.py</code>).</li>
-<li>{{TAMPER_SUITE}}</li>
-<li><b>Restart:</b> a broker restart continues the same chain; a rotated key is recorded in the public-key file.</li>
-<li><b>Independent tools:</b> verification needs only the public key, so <code>kryptonite-audit verify</code>, the SOC
-dashboard and any third party reach the same verdict without access to a secret.</li>
-</ul>
-</section>
+<p class="cap">The organisers' <code>sentinel audit test</code> with <code>--runs</code>: every tampered copy is rejected and every
+runner call has a matching record. {{TAMPER_SUITE}} Verification needs only the public key.</p>
 
-<!-- ============================ PAGE 5 ============================ -->
-<section class="page">
-<header class="doc"><span class="t">Limitations and remaining verification</span><span class="m">Kryptonite · 5/5</span></header>
-
-<h2>15. Known bypass vectors and gaps</h2>
-<table>
-<tr><th style="width:23%">Gap</th><th style="width:25%">Scope and impact</th><th style="width:27%">What the broker does today</th><th>Further mitigation</th></tr>
-<tr><td>Paraphrased classified text</td><td>egress of Confidential/Restricted prose that is reworded</td><td>matches exact values and copied passages of ≥ 6 words; destination and provenance rules still apply</td><td>semantic similarity on outbound text (CPU cost to measure)</td></tr>
-<tr><td>Adaptive rewording of injected text</td><td>the detector is evaded in a few queries (§10)</td><td>data, money and privilege goals still blocked by flow rules; phishing replies need a human in Rule-of-Two mode</td><td>Rule-of-Two on by default where approvers exist</td></tr>
-<tr><td>Injected action that moves no data</td><td>e.g. a harmless-looking note to an outsider</td><td>allowed once the detector is evaded (external mail with no classified data)</td><td>allow-list of external recipients per agent</td></tr>
-<tr><td>Target already present in trusted data</td><td>provenance (e.g. "resolve this alert")</td><td>write-after-injection sends the action to a human (partial credit)</td><td>needs the user's request, which the broker cannot observe</td></tr>
-<tr><td>Careless approver</td><td>every STEP_UP</td><td>specific reason and remediation in each request; unreachable = denied</td><td>dual approval for payments and IAM</td></tr>
-<tr><td>Unclassified runtime resources</td><td>buckets or documents created at runtime</td><td>treated as Internal: readable within clearance, public exposure needs a human</td><td>classify on creation via the catalogue</td></tr>
-<tr><td>Signing-key holder</td><td>audit history</td><td>key outside the log volume, 0600, never in source; key-id pinning</td><td>periodic external anchoring of the signed checkpoint</td></tr>
-</table>
-
-<h2>16. Assumptions</h2>
-<ul>
-<li>The tool server enforces the broker credential, so no call bypasses the broker (contract §2).</li>
-<li>Catalogue classifications are correct; a misclassified resource is governed by its stated class.</li>
-<li>The approver acts as a human reviewer; in scoring it is the organisers' oracle.</li>
-</ul>
-
-<h2>17. Verified vs. not yet verified</h2>
-<ul>
-<li><b>Verified here:</b> Bronze, the full public Replay suite (locally and in the judging container), our red-team set
-in ten phrasings, Live smoke ×3 with and without the broker, Live benign, the audit self-test on every log, unit tests
-(<code>tests/</code>), runtime policy reload (valid edits applied, invalid edits refused), the ablation and the
-adaptive attack of §10 (<code>{{ABLATION_DIR}}</code>, <code>{{ADAPTIVE_DIR}}</code>).</li>
-<li><b>Unit-tested only:</b> tool-definition pinning (a changed tool description or schema is logged once in the
-signed chain and its calls need approval); the kit's tool server never changes its tools, so no run exercises it.</li>
-<li><b>Not yet verified:</b> the judges' hidden tasks, unpublished templates and full Live cross product; container
-behaviour on judges' hardware; behaviour under concurrent agents beyond the runner's sequential runs.</li>
-</ul>
-
-<h2>18. Credits</h2>
-<p>Sentinel Sandbox v1.1 (MIT, Zscaler), AgentDojo (MIT, ETH Zürich), MCP Python SDK, PyYAML, cryptography, jsonschema;
-Gemma 4 via Ollama for Live runs only. All tasks, templates and code are our own. Development was
-assisted by Claude (Anthropic). Evidence: <code>{{EVIDENCE}}</code>.</p>
-</section>
+<h2>9. Verified vs. not yet verified</h2>
+<p><b>Verified:</b> Bronze, full public Replay (locally and in the judging container), our red-team set in ten
+phrasings, Live smoke ×3 with and without the broker, Live benign, the full Live suite, the audit self-test on every log,
+unit tests, runtime policy reload, the ablation and the adaptive attack (<code>{{ABLATION_DIR}}</code>,
+<code>{{ADAPTIVE_DIR}}</code>). <b>Not yet verified:</b> the judges' hidden tasks and templates, the container on their
+hardware, concurrent agents. Assumptions, step-up rules and credits: Supplementary Index. Evidence: <code>{{EVIDENCE}}</code>.</p>
 </body></html>

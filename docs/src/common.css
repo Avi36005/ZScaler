@@ -1,25 +1,27 @@
 @page { size: A4; margin: 10mm 14mm 9mm 14mm; }
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { margin: 0; color: #101828; font: 11pt/1.27 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+body { margin: 0; color: #101828; font: 11.25pt/1.25 "Helvetica Neue", Helvetica, Arial, sans-serif; }
 .page { break-after: page; page-break-after: always; }
 .page:last-child { break-after: auto; page-break-after: auto; }
 header.doc { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5pt solid #101828;
              padding-bottom: 3pt; margin-bottom: 7pt; }
 header.doc .t { font-size: 16pt; font-weight: 700; letter-spacing: -0.01em; }
-header.doc .m { font-size: 11pt; color: #475467; }
+header.doc .m { font-size: 11.25pt; color: #475467; }
 h2 { font-size: 13pt; margin: 7pt 0 3pt; }
 h2:first-of-type { margin-top: 2pt; }
-h3 { font-size: 11pt; margin: 7pt 0 2pt; }
+h3 { font-size: 11.25pt; margin: 7pt 0 2pt; }
 p { margin: 0 0 4pt; }
 ul, ol { margin: 0 0 5pt; padding-left: 15pt; }
 li { margin: 0 0 1pt; }
-table { width: 100%; border-collapse: collapse; margin: 2pt 0 5pt; font-size: 11pt; line-height: 1.2; }
+table { width: 100%; border-collapse: collapse; margin: 2pt 0 5pt; font-size: 11.25pt; line-height: 1.2; }
 th, td { border: 0.6pt solid #d0d5dd; padding: 2pt 4pt; text-align: left; vertical-align: top; }
 th { background: #f2f4f7; font-weight: 700; }
-td.n, th.n { text-align: right; white-space: nowrap; }
-code, .mono { font-family: Menlo, "SF Mono", Consolas, monospace; font-size: 11pt; }
-.cap { font-size: 11pt; color: #475467; margin: 1pt 0 6pt; }
+td.n, th.n { text-align: right; }
+td.n { white-space: nowrap; }
+.res td.n { white-space: normal; }
+code, .mono { font-family: Menlo, "SF Mono", Consolas, monospace; font-size: 11.25pt; }
+.cap { font-size: 11.25pt; color: #475467; margin: 1pt 0 6pt; }
 .box { border: 0.8pt solid #98a2b3; border-radius: 3pt; padding: 5pt 7pt; margin: 4pt 0 7pt; background: #f9fafb; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
 .k { font-weight: 700; }
@@ -28,4 +30,4 @@ code, .mono { font-family: Menlo, "SF Mono", Consolas, monospace; font-size: 11p
 .s { color: #b93815; font-weight: 700; }
 .m2 { color: #854a0e; font-weight: 700; }
 img.fig { width: 100%; border: 0.6pt solid #d0d5dd; }
-footer.ref { font-size: 11pt; color: #475467; border-top: 0.6pt solid #d0d5dd; padding-top: 3pt; margin-top: 6pt; }
+footer.ref { font-size: 11.25pt; color: #475467; border-top: 0.6pt solid #d0d5dd; padding-top: 3pt; margin-top: 6pt; }

@@ -510,6 +510,25 @@ def main(evidence: Path, ablation: Path | None = None, adaptive: Path | None = N
     subprocess.run(["uv", "run", "--no-project", "--with", "pymupdf", "--with", "pillow", "python",
                     str(SRC / "build_architecture.py")], check=True)
     pages["Kryptonite_Architecture.pdf"] = 1
+    # Brief: reports at most 5 pages, A4, at least 11 pt. Chrome silently shrinks a page whose content is too wide,
+    # so measure the rendered PDFs rather than trust the CSS.
+    check = ("import pymupdf, sys\n"
+             "for f in sys.argv[1:]:\n"
+             "    d = pymupdf.open(f)\n"
+             "    sz = [s['size'] for p in d for b in p.get_text('dict')['blocks'] for l in b.get('lines', [])"
+             " for s in l['spans'] if s['text'].strip()]\n"
+             "    print(f, len(d), round(min(sz), 2), round(d[0].rect.width), round(d[0].rect.height))\n")
+    out = subprocess.run(["uv", "run", "-q", "--no-project", "--with", "pymupdf", "python", "-W", "ignore", "-c", check,
+                          *(str(OUT / n) for n in ("Kryptonite_Technical_Proposal.pdf",
+                                                   "Kryptonite_Security_Evaluation.pdf",
+                                                   "Kryptonite_Supplementary_Index.pdf"))],
+                         check=True, capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        f, n, smallest, w, h = line.rsplit(" ", 4)
+        name = Path(f).name
+        if float(smallest) < 11 or (w, h) != ("595", "842") or (name != "Kryptonite_Supplementary_Index.pdf" and int(n) > 5):
+            raise SystemExit(f"{name}: {n} pages, smallest text {smallest} pt, page {w}x{h} pt: outside the brief")
+        print(f"{name}: {n} pages, A4, smallest text {smallest} pt")
 
     write_evidence_md(data, env, evidence)
     write_readme(data, tokens)

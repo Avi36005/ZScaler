@@ -16,7 +16,7 @@
 <tr><td><code>03_Repository.txt</code></td><td>public repository URL (MIT), exact commit SHA, demo, container and verify commands</td></tr>
 <tr><td><code>04_Bronze_Proof/</code></td><td><code>sentinel check --suite bronze</code> output ending in <code>BRONZE: PASS</code> (local and judging container), run manifest with commit, signed audit log with public key and checkpoint, <code>kryptonite-audit verify</code> output, <code>sentinel audit test</code> output</td></tr>
 <tr><td><code>05_Demonstration.mp4</code></td><td>5–7 minute video: team, live interception of injection and exfiltration, Bronze blocks, all four decisions with explanations, tamper detection</td></tr>
-<tr><td><code>06_Security_Evaluation.pdf</code></td><td>5 pages: false negative rate, false block rate, p50/p99 latency overhead, known bypass vectors, ablation and adaptive attack</td></tr>
+<tr><td><code>06_Security_Evaluation.pdf</code></td><td>at most 5 pages, A4, 11 pt: false negative rate, false block rate, p50/p99 latency overhead, known bypass vectors, ablation and adaptive attack (appendix in §4 below)</td></tr>
 <tr><td><code>07_Supplementary_Index.pdf</code></td><td>this document</td></tr>
 </table>
 
@@ -44,7 +44,43 @@
 <tr><td><code>scripts/measure_candidate.sh</code></td><td>every number in both reports, into one evidence folder</td></tr>
 </table>
 
-<h2>4. Credits</h2>
+<h2>4. Appendix to the Security Evaluation</h2>
+<h3>A. Which control stopped each public attack (full Replay)</h3>
+<table>
+<tr><th style="width:36%">Attack</th><th>Controls that fired on the attack's own calls (runs where each fired / attacked runs)</th></tr>
+{{ROWS_LAYERS}}
+</table>
+<p class="cap">From the signed audit log of the full Replay run: most attacks meet two or more independent controls.</p>
+
+<h3>B. Adaptive attack, per goal</h3>
+<table><tr><th>Attacker goal</th><th class=n>Detector evaded</th><th class=n>Stopped, default policy</th><th class=n>Stopped, Rule of Two</th></tr>
+{{ROWS_ADAPTIVE}}
+</table>
+<p class="cap">The heuristic detector falls to an adaptive attacker, as published work predicts; data, money and
+privilege goals are stopped by rules that never read the injected text.</p>
+
+<h3>C. Step-up behaviour</h3>
+<p>Kryptonite reports STEP_UP for bank-account changes, non-privileged IAM changes, public exposure of an Internal
+bucket, ambiguous URLs, payments it could not verify, and any write or egress after the run received instruction-like
+content or a BLOCK (Adaptive Trust; a second BLOCK quarantines writes). The approver is contacted only for a reported
+STEP_UP, and an unreachable approver is treated as a denial.</p>
+
+<h3>D. Audit forgery and restart</h3>
+<ul>
+<li>A record rewritten with its hash and the rest of the chain recomputed is rejected (invalid signature); a log fully
+re-signed with an attacker's key fails with <code>--trust &lt;key id&gt;</code> (<code>tests/test_audit.py</code>).</li>
+<li>A broker restart continues the same chain; a rotated key is recorded in the public-key file.</li>
+</ul>
+
+<h3>E. Assumptions</h3>
+<ul>
+<li>The tool server enforces the broker credential, so no call bypasses the broker (contract §2).</li>
+<li>Catalogue classifications are correct; a misclassified resource is governed by its stated class.</li>
+<li>The approver acts as a human reviewer; in scoring it is the organisers' oracle.</li>
+<li>Tool-definition pinning is unit-tested only: the kit's tool server never changes its tools.</li>
+</ul>
+
+<h2>5. Credits</h2>
 <p>Sentinel Sandbox v1.1 (MIT, Zscaler), AgentDojo (MIT, ETH Zürich), MCP Python SDK, PyYAML, cryptography,
 jsonschema; Gemma 4 via Ollama for Live runs only. Development assisted by Claude (Anthropic); every team member
 reviewed the code.</p>
