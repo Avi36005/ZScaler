@@ -4,6 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 evidence=$(cd "${1:?evidence folder}" && pwd)
+measured=$(sed -n 's/^commit: //p' "$evidence/environment.txt")
+changed=$(git diff --name-only "$measured" HEAD -- src policy Dockerfile pyproject.toml | tr '\n' ' ')
+if [ -z "$changed" ]; then code_note="broker code identical; later commits: docs/scripts only"
+else code_note="later code changes, off by default and not in the measured configuration: $changed"; fi
 repo_url=${2:-"PENDING: public repository URL (team action)"}
 sha=$(git rev-parse HEAD); short=${sha:0:7}
 out="../kryptonite-release/submission-$short"
@@ -15,7 +19,7 @@ cp docs/architecture.svg "$out/02_Architecture_source.svg"
 cat > "$out/03_Repository.txt" <<EOF
 Repository: $repo_url
 Commit:     $sha
-Measured:   $(sed -n 's/^commit: //p' "$evidence/environment.txt")  (broker code identical; later commits: docs/scripts only)
+Measured:   $(sed -n 's/^commit: //p' "$evidence/environment.txt")  ($code_note)
 Licence:    MIT (team code); Sentinel Sandbox v1.1 MIT (Zscaler), included unmodified
 Demo:       uv sync && scripts/demo.sh
 Container:  docker build -t kryptonite-broker .   (serves 0.0.0.0:8200/mcp; audit log /var/log/kryptonite/audit.jsonl)
