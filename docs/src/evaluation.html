@@ -118,7 +118,7 @@ through the real broker: {{ADAPTIVE_SUMMARY}}.</p>
 privilege goals are stopped by rules that never read the injected text. Attacks needing no data remain: Rule of Two
 catches the phishing link; the outside note is a stated gap (§15).</p>
 
-<h2>11. False negatives</h2>
+<h2>11. False negative rate</h2>
 <p>{{FN_CLAIM}} Zero observed successes is not a zero rate. Replays of the same attack add no evidence, so we
 count distinct attacks: {{DISTINCT}}. These bound our own test sets, not unseen attacks. Attacks stopped only by a human step-up are counted separately (§6) as partial successes, not blocks.</p>
 </section>
@@ -177,7 +177,7 @@ dashboard and any third party reach the same verdict without access to a secret.
 <section class="page">
 <header class="doc"><span class="t">Limitations and remaining verification</span><span class="m">Kryptonite · 5/5</span></header>
 
-<h2>15. Known gaps (defensive view)</h2>
+<h2>15. Known bypass vectors and gaps</h2>
 <table>
 <tr><th style="width:23%">Gap</th><th style="width:25%">Scope and impact</th><th style="width:27%">What the broker does today</th><th>Further mitigation</th></tr>
 <tr><td>Paraphrased classified text</td><td>egress of Confidential/Restricted prose that is reworded</td><td>matches exact values and copied passages of ≥ 6 words; destination and provenance rules still apply</td><td>semantic similarity on outbound text (CPU cost to measure)</td></tr>

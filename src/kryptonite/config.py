@@ -13,6 +13,8 @@
 |                               |                                 | but stops cutting text; `detector` turns the    |
 |                               |                                 | instruction detector off entirely               |
 | KRYPTONITE_TOOL_PIN_SECONDS   | 30                              | how often upstream tool definitions are re-hashed |
+| KRYPTONITE_OTEL               | (unset)                         | `otlp` or `console`: one OpenTelemetry span per |
+|                               |                                 | decision (needs `uv sync --extra otel`)         |
 """
 
 from __future__ import annotations

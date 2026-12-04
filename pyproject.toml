@@ -17,12 +17,22 @@ dependencies = [
 kryptonite = "kryptonite.cli:main"
 kryptonite-audit = "kryptonite.cli:audit_main"
 
+[project.optional-dependencies]
+otel = [
+    "opentelemetry-exporter-otlp-proto-http>=1.46.0",
+    "opentelemetry-sdk>=1.46.0",
+]
+
 [tool.uv.sources]
 # Unmodified Sentinel Sandbox v1.1 (MIT, Zscaler), vendored so the broker image builds offline.
 sentinel-sandbox = { path = "vendor/sentinel-sandbox" }
 
 [dependency-groups]
-dev = ["pytest>=8.3", "ruff>=0.6"]
+dev = [
+    "opentelemetry-sdk>=1.46.0",
+    "pytest>=8.3",
+    "ruff>=0.6",
+]
 
 [build-system]
 requires = ["hatchling"]

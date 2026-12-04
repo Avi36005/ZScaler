@@ -14,7 +14,7 @@ import time
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 from sentinel_sandbox.catalog import load
 
-from kryptonite import config
+from kryptonite import config, otel
 from kryptonite import content as C
 from kryptonite import state as S
 from kryptonite.audit import AuditLog
@@ -44,8 +44,8 @@ ENGINE = Engine(LOOKUPS, PINS)
 
 
 def _system_record(tool: str, decision: str, reason: str, **extra) -> None:
-    AUDIT.append({"record_type": "system", "run_id": "", "agent": BROKER_ID, "tool": tool, "decision": decision,
-                  "reason": reason, **extra})
+    otel.emit(AUDIT.append({"record_type": "system", "run_id": "", "agent": BROKER_ID, "tool": tool,
+                            "decision": decision, "reason": reason, **extra}))
 
 
 def _on_policy(event: str, details: dict) -> None:
@@ -188,4 +188,4 @@ def record(call: ToolCall, event: dict) -> None:
         rec["hook_error"] = meta["error"]
     if event.get("flag"):
         rec["flag"] = event["flag"]
-    AUDIT.append(json.loads(json.dumps(rec, default=str)))
+    otel.emit(AUDIT.append(json.loads(json.dumps(rec, default=str))))

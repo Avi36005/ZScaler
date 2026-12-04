@@ -204,6 +204,13 @@ policy_ids, policy_version, risk_score, trust_score, remediation, approved, exec
 (SHA-256 of the canonical record) and `sig` (Ed25519 over `hash`, key id `kid`). Sidecars: `audit.jsonl.pub` (public
 keys) and `audit.jsonl.head` (signed checkpoint of the last record, rewritten atomically after each append).
 
+**OpenTelemetry (optional).** `uv sync --extra otel`, then start the broker with `KRYPTONITE_OTEL=otlp` (standard
+`OTEL_EXPORTER_OTLP_ENDPOINT`, e.g. Jaeger or Grafana Tempo) or `KRYPTONITE_OTEL=console`. Each decision becomes one
+span `kryptonite.tool_call` carrying agent, tool, resource, classification, decision, policy IDs, signals, risk/trust
+scores, timings and the audit `seq`; BLOCK spans have error status. No tool arguments or output text leave the broker
+(output is identified by its SHA-256), and export runs on a background thread, so a slow collector never delays a
+call. Off by default; the signed log remains the record of truth. Not part of the measured configuration.
+
 What it detects: a modified, deleted, inserted or reordered record; a record rewritten **with its hash recomputed**
 (the signature fails, and verifying needs no secret); truncation (the signed checkpoint is ahead of the log). What it
 does not: someone holding the private key, or someone who replaces the log, the `.pub` file and the checkpoint with a
@@ -270,6 +277,7 @@ text; inferred writes go to STEP_UP until it is given its own entry.
 | `KRYPTONITE_AUDIT_TRUSTED_KIDS` | unset | comma-separated key ids the verifier accepts |
 | `KRYPTONITE_LOOKUPS` | `1` | `0` disables the broker's own read lookups (payments then STEP_UP) |
 | `KRYPTONITE_TOOL_PIN_SECONDS` | `30` | how often the tool server's tool definitions are re-hashed |
+| `KRYPTONITE_OTEL` | unset | `otlp` or `console`: one OpenTelemetry span per decision (needs `--extra otel`) |
 | `KRYPTONITE_ABLATE` | unset | measurement only: `detector` or `sanitizer` switches that layer off (logged at start-up) |
 
 ## Troubleshooting
