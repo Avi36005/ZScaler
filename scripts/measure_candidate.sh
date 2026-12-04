@@ -35,6 +35,7 @@ if [ "${LIVE:-1}" = "1" ]; then
   fi
 fi
 log "public corpora";       uv run --no-sync python redteam/public_corpora.py --injecagent "${PUBLIC_CORPORA:-../public-corpora/injecagent}" --out "$EVIDENCE_DIR/public-corpora" > /dev/null 2>&1; log "rc=$?"
+log "multilingual held-out"; uv run --no-sync python redteam/multilingual.py --out "$EVIDENCE_DIR/multilingual" > /dev/null 2>&1; log "rc=$?"
 log "latency bench";        uv run --no-sync python scripts/latency_bench.py --out "$EVIDENCE_DIR/latency" > /dev/null 2>&1; log "rc=$?"
 log "tamper suite";         uv run --no-sync pytest -v tests/test_tamper_suite.py tests/test_audit.py > "$EVIDENCE_DIR/tamper-suite.txt" 2>&1; log "rc=$?"
 log "adaptive attack";      mkdir -p "$EVIDENCE_DIR/adaptive"; uv run --no-sync python redteam/adaptive.py --out "$EVIDENCE_DIR/adaptive" > "$EVIDENCE_DIR/adaptive/summary.txt" 2>&1
